@@ -44,6 +44,8 @@
     "android": "expo run:android",
     "android:release": "expo run:android --variant release",
     "prebuild": "expo prebuild --platform android --clean --no-install",
+    "prebuild:ios": "expo prebuild --platform ios --clean",
+    "ios": "expo run:ios --device",
     "export:android": "expo export --platform android",
     "proto:generate": "buf generate && biome check --write src/generated",
     "uniwind:artifacts": "uniwind generate-artifacts --css ./src/global.css --dts ./src/uniwind-types.d.ts",

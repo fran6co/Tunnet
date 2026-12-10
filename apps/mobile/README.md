@@ -43,6 +43,9 @@ implicit Kotlin model.
 - `cargo-ndk` 4.1.2
 - Rust targets `aarch64-linux-android` and `x86_64-linux-android`
 
+iOS additionally needs Xcode, CocoaPods, and the Rust targets
+`aarch64-apple-ios` and `aarch64-apple-ios-sim`.
+
 Install JavaScript dependencies from the repository root. `apps/mobile` is a
 normal workspace member and shares the root `bun.lock`:
 
@@ -86,8 +89,9 @@ path or a hoisted install for this app, not a source change.
 
 ## Development
 
-The native Android directory is generated and ignored. Do not edit it by hand;
-`app.config.ts` and `plugins/with-tunnet-android.js` are the source of truth.
+The native Android and iOS directories are generated and ignored. Do not edit
+them by hand; `app.config.ts`, `plugins/with-tunnet-android.js`, and
+`plugins/with-tunnet-ios.js` are the source of truth.
 
 ```sh
 # From the repository root
@@ -97,6 +101,24 @@ bun run --cwd apps/mobile start
 
 `start` uses `expo start --dev-client`. Expo Go is not supported because the
 app contains a local native module.
+
+### iOS
+
+The agent runs in a Packet Tunnel extension, `TunnetTunnel`, that
+`plugins/with-tunnet-ios.js` adds to the generated project. Its sources live in
+`modules/tunnet-native/ios/Tunnel`, and an Xcode build phase there builds
+`tunnet-mobile` as a static library for the platform being built.
+
+```sh
+TUNNET_IOS_BUNDLE_ID=com.example.tunnet TUNNET_APPLE_TEAM_ID=ABCDE12345 \
+  bun run --cwd apps/mobile prebuild:ios
+bun run --cwd apps/mobile ios
+```
+
+The bundle identifier defaults to `io.tunnet.ios`; the extension uses the same
+identifier with a `.tunnel` suffix. Both App IDs need the Network Extension
+capability with Packet Tunnel enabled. A Packet Tunnel does not run in the iOS
+Simulator, so the tunnel can only be exercised on a device.
 
 To build, install, and launch the development app on a connected emulator or
 device, run one command from the repository root:
