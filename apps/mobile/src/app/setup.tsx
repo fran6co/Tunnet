@@ -22,12 +22,11 @@ export default function SetupScreen() {
   const [deviceName, setDeviceName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [connected, setConnected] = useState(false);
 
-  // Home needs the network the agent reports, which arrives after the command returns.
+  // Home needs the network the agent reports, which can arrive after the command returns.
   useEffect(() => {
-    if (connected && membership) router.replace("/");
-  }, [connected, membership]);
+    if (membership) router.replace("/");
+  }, [membership]);
 
   const ready =
     !membership &&
@@ -46,7 +45,6 @@ export default function SetupScreen() {
         await joinNetwork(inviteCode.trim(), deviceName.trim());
       }
       await refresh();
-      setConnected(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setBusy(false);
