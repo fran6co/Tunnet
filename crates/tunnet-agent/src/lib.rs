@@ -61,11 +61,11 @@ mod policy_api;
 
 #[cfg(feature = "daemon")]
 pub mod daemon;
-#[cfg(all(feature = "daemon", unix, not(target_os = "android")))]
+#[cfg(all(feature = "daemon", unix, not(host_tun)))]
 mod sd_notify;
 #[cfg(feature = "daemon")]
 mod service;
-#[cfg(all(feature = "daemon", unix, not(target_os = "android")))]
+#[cfg(all(feature = "daemon", unix, not(host_tun)))]
 mod upgrade;
 #[cfg(all(feature = "daemon", windows))]
 mod win_service;
@@ -74,8 +74,8 @@ pub use host_constraints::{constrain_lan, lan_available, set_lan_available};
 pub use multicast_demand::{
     MulticastHost, MulticastLease, clear_multicast_host, multicast_needed, set_multicast_host,
 };
-#[cfg(any(target_os = "android", all(test, unix)))]
-pub use platform::tun as android_tun;
+#[cfg(any(host_tun, all(test, unix)))]
+pub use platform::tun as host_tun;
 pub use runtime::{
     AgentConfig, AgentError, AgentErrorInfo, AgentErrorKind, AgentHandle, AgentLifecycle,
     AgentMode, AgentNetwork, AgentPeer, AgentRole, AgentRuntime, AgentSnapshot, CreateRequest,
