@@ -24,7 +24,7 @@ import {
   Lifecycle,
   type Snapshot,
 } from "@/generated/tunnet/agent_pb";
-import { joinNetwork } from "@/lib/tunnet";
+import { enrollManaged, joinNetwork } from "@/lib/tunnet";
 import { decodeRuntimeSnapshot } from "@/lib/tunnet-runtime";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +37,8 @@ export default function FoundationDiagnosticsScreen() {
     useState<TunnetPlatformState | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [inviteCode, setInviteCode] = useState("");
+  const [controlUrl, setControlUrl] = useState("");
+  const [enrollToken, setEnrollToken] = useState("");
   const [eventCount, setEventCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -222,6 +224,52 @@ export default function FoundationDiagnosticsScreen() {
             >
               <Text className="font-semibold text-foreground">
                 Join network
+              </Text>
+            </Pressable>
+          </View>
+
+          <View className="gap-2">
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="rounded-lg border border-border bg-card px-4 py-3 text-foreground placeholder:text-muted-foreground"
+              inputMode="url"
+              onChangeText={setControlUrl}
+              placeholder="Control plane URL"
+              value={controlUrl}
+            />
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="rounded-lg border border-border bg-card px-4 py-3 text-foreground placeholder:text-muted-foreground"
+              onChangeText={setEnrollToken}
+              placeholder="Enrollment token"
+              secureTextEntry
+              value={enrollToken}
+            />
+            <Pressable
+              accessibilityRole="button"
+              className={cn(
+                "items-center rounded-lg border border-border px-4 py-3",
+                (busy ||
+                  controlUrl.trim().length === 0 ||
+                  enrollToken.trim().length === 0) &&
+                  "opacity-50",
+              )}
+              disabled={
+                busy ||
+                controlUrl.trim().length === 0 ||
+                enrollToken.trim().length === 0
+              }
+              onPress={() =>
+                void run(async () => {
+                  await enrollManaged(controlUrl.trim(), enrollToken.trim());
+                  setEnrollToken("");
+                })
+              }
+            >
+              <Text className="font-semibold text-foreground">
+                Enroll in managed network
               </Text>
             </Pressable>
           </View>

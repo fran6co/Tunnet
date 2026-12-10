@@ -46,8 +46,20 @@ describe("commands", () => {
     const bytes = encodeCommand({ case: "join", value: { inviteCode: "abc" } });
 
     const decoded = fromBinary(CommandSchema, bytes);
-    expect(decoded.op.case).toBe("join");
-    expect(decoded.op.value?.inviteCode).toBe("abc");
+    if (decoded.op.case !== "join") throw new Error("expected join");
+    expect(decoded.op.value.inviteCode).toBe("abc");
+  });
+
+  test("an enrollment encodes as Command.enroll", () => {
+    const bytes = encodeCommand({
+      case: "enroll",
+      value: { controlUrl: "https://control.example", token: "t" },
+    });
+
+    const decoded = fromBinary(CommandSchema, bytes);
+    if (decoded.op.case !== "enroll") throw new Error("expected enroll");
+    expect(decoded.op.value.controlUrl).toBe("https://control.example");
+    expect(decoded.op.value.token).toBe("t");
   });
 
   test("a failed result throws with its error kind", () => {
