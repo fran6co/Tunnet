@@ -334,6 +334,11 @@ impl DataPlaneActor {
         {
             self.tun_if_index = tun.if_index().ok();
         }
+        // macOS may assign a different utun unit than requested.
+        #[cfg(target_os = "macos")]
+        if let Ok(name) = tun.name() {
+            self.cfg.ifname = name;
+        }
         crate::system_firewall::configure(&self.cfg.ifname);
 
         let generation = self.generation.wrapping_add(1);
