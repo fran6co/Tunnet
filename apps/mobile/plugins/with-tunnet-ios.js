@@ -5,7 +5,11 @@ const { withXcodeProject } = require("expo/config-plugins");
 // Expo module; the generated project only references them.
 const targetName = "TunnetTunnel";
 const sourceRoot = "../modules/tunnet-native/ios/Tunnel";
-const sources = ["PacketTunnelProvider.swift"];
+const sources = [
+  "PacketTunnelProvider.swift",
+  "EnclaveSealer.swift",
+  "../Shared/TunnelMessage.swift",
+];
 const linkerFlags = [
   "-ltunnet_mobile",
   "-framework NetworkExtension",
