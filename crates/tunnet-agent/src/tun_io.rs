@@ -5,7 +5,7 @@ use anyhow::Context;
 use bytes::Bytes;
 use iroh::endpoint::Connection;
 use tun_rs::AsyncDevice;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 use tun_rs::DeviceBuilder;
 use tunnet_common::packet::{self, Packet};
 use tunnet_common::policy::Direction;
@@ -37,7 +37,7 @@ const INGRESS_BATCH: usize = 32;
 /// installs per-peer routes into the kernel table itself, but on Android the
 /// framework owns routing and accepts it only at `establish()` time, so the
 /// destinations to capture must be declared up front.
-#[cfg(target_os = "android")]
+#[cfg(host_tun)]
 pub fn build_tun_multi(
     ifname: &str,
     addrs: &[std::net::Ipv4Addr],
@@ -61,7 +61,7 @@ pub fn build_tun_multi(
 
     let fd = tun::establish(TunRequest {
         addrs: addrs.to_vec(),
-        routes: android_vpn_capture_routes(routes),
+        routes: host_capture_routes(routes),
         dns: vec![tunnet_common::VirtualResolverEndpoint::IP],
         mtu,
         allow_ipv6_passthrough: true,
@@ -84,11 +84,11 @@ pub fn build_tun_multi(
     Ok(dev)
 }
 
-/// Split-tunnel destinations for Android `VpnService`: overlay peer CIDRs
+/// Split-tunnel destinations for a host-established tunnel: overlay peer CIDRs
 /// plus the in-TUN resolver host route. Default routes are dropped so iroh
 /// relay/direct underlay stays on the OS table (no `VpnService.protect`).
-#[cfg(any(target_os = "android", test))]
-pub(crate) fn android_vpn_capture_routes(peer_cidrs: &[ipnet::Ipv4Net]) -> Vec<ipnet::Ipv4Net> {
+#[cfg(any(host_tun, test))]
+pub(crate) fn host_capture_routes(peer_cidrs: &[ipnet::Ipv4Net]) -> Vec<ipnet::Ipv4Net> {
     let dns = tunnet_common::VirtualResolverEndpoint::IP;
     let host = tunnet_common::VirtualResolverEndpoint::host_route();
     let mut out: Vec<_> = peer_cidrs
@@ -104,7 +104,7 @@ pub(crate) fn android_vpn_capture_routes(peer_cidrs: &[ipnet::Ipv4Net]) -> Vec<i
 
 /// `routes` is unused here: desktop platforms install peer routes into the
 /// kernel routing table separately, rather than declaring them on the device.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 pub fn build_tun_multi(
     ifname: &str,
     addrs: &[std::net::Ipv4Addr],
@@ -457,14 +457,14 @@ pub async fn serve_tunnel_connection(deps: InboundDeps) {
 }
 
 #[cfg(test)]
-mod android_vpn_route_tests {
-    use super::android_vpn_capture_routes;
+mod host_capture_route_tests {
+    use super::host_capture_routes;
     use std::net::Ipv4Addr;
 
     #[test]
     fn capture_routes_are_overlay_plus_virtual_dns_not_default() {
         let overlay: ipnet::Ipv4Net = "10.38.0.0/16".parse().unwrap();
-        let routes = android_vpn_capture_routes(&[overlay]);
+        let routes = host_capture_routes(&[overlay]);
         assert!(routes.contains(&overlay));
         assert!(routes.contains(&tunnet_common::VirtualResolverEndpoint::host_route()));
         assert!(
@@ -486,7 +486,7 @@ mod android_vpn_route_tests {
     fn default_peer_cidr_is_stripped() {
         let default: ipnet::Ipv4Net = "0.0.0.0/0".parse().unwrap();
         let overlay: ipnet::Ipv4Net = "10.9.0.0/16".parse().unwrap();
-        let routes = android_vpn_capture_routes(&[default, overlay]);
+        let routes = host_capture_routes(&[default, overlay]);
         assert!(!routes.iter().any(|r| r.prefix_len() == 0));
         assert!(routes.contains(&overlay));
     }

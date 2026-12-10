@@ -1,9 +1,10 @@
-//! Android TUN establishment, inverted: the agent asks the app for a device.
+//! Mobile TUN establishment, inverted: the agent asks the app for a device.
 //!
-//! Desktop platforms open the TUN themselves. Android cannot: only the
-//! framework may do so, via `VpnService.Builder.establish()`, which lives on the
-//! JVM side. The parameters, however, are known only to the agent, and only
-//! once the node has bootstrapped.
+//! Desktop platforms open the TUN themselves. Mobile apps cannot: only the
+//! platform VPN API may do so (`VpnService.Builder.establish()` on Android,
+//! `NEPacketTunnelProvider` on iOS), and it lives on the host side. The
+//! parameters, however, are known only to the agent, and only once the node
+//! has bootstrapped.
 //!
 //! So the dependency runs agent -> app, not app -> agent: the embedder installs
 //! a [`TunProvider`] and the data plane calls it whenever it needs a device.
@@ -11,8 +12,8 @@
 //! *fresh* session; a cached descriptor would refer to a revoked tunnel and
 //! fail writes silently.
 //!
-//! Keeping this a trait keeps JNI out of the agent: `tunnet-mobile` owns the
-//! JVM call, and tests can install a fake.
+//! Keeping this a trait keeps FFI out of the agent: `tunnet-mobile` owns the
+//! host call, and tests can install a fake.
 
 use std::net::Ipv4Addr;
 use std::os::fd::OwnedFd;
@@ -66,6 +67,13 @@ pub trait TunProvider: Send + Sync {
     /// `ParcelFileDescriptor.detachFd()`, never `getFd()`, since the returned
     /// descriptor is closed when the device is dropped.
     fn establish(&self, request: TunRequest) -> anyhow::Result<OwnedFd>;
+
+    /// The data plane dropped its device.
+    ///
+    /// Android needs nothing: closing the descriptor ends the VPN session.
+    /// iOS tunnel settings outlive the descriptor, so the host must withdraw
+    /// the routes and DNS it applied or they keep capturing traffic.
+    fn release(&self) {}
 }
 
 struct BoundProvider {
@@ -79,6 +87,12 @@ impl TunProvider for BoundProvider {
             bail!("TunProvider was replaced; this Service is no longer the host");
         }
         self.inner.establish(request)
+    }
+
+    fn release(&self) {
+        if EPOCH.load(Ordering::SeqCst) == self.epoch {
+            self.inner.release();
+        }
     }
 }
 
@@ -123,11 +137,19 @@ pub fn establish(request: TunRequest) -> anyhow::Result<OwnedFd> {
     Ok(fd)
 }
 
+/// Tell the app the data plane no longer holds a tunnel descriptor.
+pub fn release() {
+    if let Some(provider) = PROVIDER.load_full() {
+        provider.release();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::fd::{AsRawFd, FromRawFd};
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicUsize;
 
     /// The provider is process-wide, so tests must not run concurrently against
     /// it. Poisoning is irrelevant here: a panicking test leaves no shared state
@@ -146,6 +168,17 @@ mod tests {
             // SAFETY: fds[1] is closed here, fds[0] ownership moves to caller.
             unsafe { libc::close(fds[1]) };
             Ok(unsafe { OwnedFd::from_raw_fd(fds[0]) })
+        }
+    }
+
+    struct CountsRelease(Arc<AtomicUsize>);
+    impl TunProvider for CountsRelease {
+        fn establish(&self, request: TunRequest) -> anyhow::Result<OwnedFd> {
+            Fake.establish(request)
+        }
+
+        fn release(&self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
         }
     }
 
@@ -187,6 +220,21 @@ mod tests {
         assert!(err.contains("replaced"), "{err}");
         establish(request()).expect("new provider works");
         clear_provider();
+    }
+
+    #[test]
+    fn release_reaches_only_the_current_provider() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let released = Arc::new(AtomicUsize::new(0));
+        set_provider(Box::new(CountsRelease(released.clone())));
+        let old = PROVIDER.load_full().expect("bound");
+        release();
+        assert_eq!(released.load(Ordering::SeqCst), 1);
+        set_provider(Box::new(Fake));
+        old.release();
+        assert_eq!(released.load(Ordering::SeqCst), 1);
+        clear_provider();
+        release();
     }
 
     #[test]
