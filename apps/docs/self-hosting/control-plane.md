@@ -38,6 +38,7 @@ The control plane image is built from `deploy/Dockerfile.control` using a multi-
 | `TUNNET_ADMIN_BIND` | `0.0.0.0:9091` | Admin API bind |
 | `TUNNET_SERVICE_SECRET` | - | Shared secret for internal API auth (required, must match management) |
 | `TUNNET_AUDIT_HMAC_KEY` | - | Audit integrity key (required, 32+ characters) |
+| `TUNNET_CA_ENCRYPTION_KEY` | - | Key for organization CA private keys (32 bytes, hex or base64; must match management) |
 | `TUNNET_LICENSE` | - | Optional commercial license (Cloud / Enterprise entitlements) |
 | `TUNNET_AUDIT_STREAM_WEBHOOK_URL` | - | Optional SIEM / collector webhook for audit events |
 | `TUNNET_JSON_LOGS` | `false` | Enable structured JSON logs |
