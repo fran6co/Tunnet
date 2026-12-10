@@ -26,6 +26,12 @@ pub(crate) fn start(state_dir: &str, device_name: &str) -> Result<(Started, Arc<
     Ok((Started::Created, latest))
 }
 
+#[cfg(target_os = "ios")]
+pub(crate) fn latest() -> Option<Arc<LatestSlot>> {
+    let guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_ref().map(|session| session.latest().clone())
+}
+
 pub(crate) fn stop() {
     let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(session) = session {

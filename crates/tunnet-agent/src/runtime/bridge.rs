@@ -4,6 +4,7 @@
 //! intermediate snapshots and always receives the newest encoded payload.
 
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 struct SlotState {
     payload: Option<Arc<[u8]>>,
@@ -11,7 +12,14 @@ struct SlotState {
     closed: bool,
 }
 
-/// Cross-thread latest snapshot bytes. Used by JNI (and later other hosts).
+/// Outcome of [`LatestSlot::wait_after_timeout`].
+pub enum SlotWait {
+    Payload(u64, Arc<[u8]>),
+    TimedOut,
+    Closed,
+}
+
+/// Cross-thread latest snapshot bytes for host FFIs.
 pub struct LatestSlot {
     state: Mutex<SlotState>,
     cv: Condvar,
@@ -61,6 +69,31 @@ impl LatestSlot {
         }
     }
 
+    /// [`Self::wait_after`] for hosts that poll and so must return on their
+    /// own schedule.
+    pub fn wait_after_timeout(&self, seen: u64, timeout: Duration) -> SlotWait {
+        let deadline = Instant::now() + timeout;
+        let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if g.seq != seen
+                && let Some(payload) = g.payload.clone()
+            {
+                return SlotWait::Payload(g.seq, payload);
+            }
+            if g.closed {
+                return SlotWait::Closed;
+            }
+            let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+                return SlotWait::TimedOut;
+            };
+            g = self
+                .cv
+                .wait_timeout(g, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+    }
+
     pub fn close(&self) {
         let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
         g.closed = true;
@@ -81,7 +114,25 @@ impl Default for LatestSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
+
+    #[test]
+    fn timed_wait_reports_payload_timeout_and_close() {
+        let slot = LatestSlot::new();
+        slot.publish(vec![1]);
+        let SlotWait::Payload(seen, bytes) = slot.wait_after_timeout(0, Duration::ZERO) else {
+            panic!("a published payload is returned without waiting");
+        };
+        assert_eq!(&bytes[..], &[1]);
+        assert!(matches!(
+            slot.wait_after_timeout(seen, Duration::from_millis(10)),
+            SlotWait::TimedOut
+        ));
+        slot.close();
+        assert!(matches!(
+            slot.wait_after_timeout(seen, Duration::from_secs(5)),
+            SlotWait::Closed
+        ));
+    }
 
     #[test]
     fn wait_after_zero_returns_the_first_payload() {
