@@ -11,6 +11,8 @@ mod cmds_direct;
 mod conflict;
 mod dataplane;
 mod dgram_pump;
+#[cfg(feature = "local-api")]
+mod enroll;
 mod forward;
 mod host_constraints;
 mod ingress;
