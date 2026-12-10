@@ -110,6 +110,7 @@ export default function FoundationDiagnosticsScreen() {
         <ScrollView
           className="flex-1 bg-background"
           contentContainerClassName="gap-4 px-5 pb-8 pt-4"
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
         >
