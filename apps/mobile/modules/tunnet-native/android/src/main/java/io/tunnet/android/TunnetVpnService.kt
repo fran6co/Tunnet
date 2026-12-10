@@ -253,6 +253,9 @@ class TunnetVpnService : VpnService() {
         for (server in spec.dns) {
             builder.addDnsServer(server)
         }
+        // The agent's own mesh sockets live in this app; excluding it keeps them
+        // off the tunnel when an exit node captures the default route.
+        builder.addDisallowedApplication(packageName)
 
         val pfd = builder.establish()
         if (pfd == null) {

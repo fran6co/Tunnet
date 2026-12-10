@@ -307,6 +307,8 @@ impl ControlPlaneActor {
                             .collect::<Vec<_>>(),
                         m.device_profile.exit_node_endpoint_id.is_some(),
                     );
+                    #[cfg(host_tun)]
+                    let host_capture = desired.host_capture();
                     let network_version = m.version;
                     let client_tx = self.client_tx.clone();
                     let policy = m.agent_policy.clone();
@@ -372,6 +374,13 @@ impl ControlPlaneActor {
                             .await;
                     }
                     if let Some(dataplane_actor) = &self.cfg.dataplane_actor {
+                        #[cfg(host_tun)]
+                        if let Err(e) = dataplane_actor
+                            .ask(super::dataplane::SetHostCapture(host_capture))
+                            .await
+                        {
+                            tracing::warn!(error = %e, "host route capture update failed");
+                        }
                         let _ = dataplane_actor.ask(super::dataplane::BringUp).await;
                     }
                     tunnet_core::state::save_snapshot_cache(&self.cfg.paths, &snap).ok();
