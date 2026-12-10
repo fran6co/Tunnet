@@ -9,3 +9,15 @@ export async function joinNetwork(inviteCode: string) {
     ),
   );
 }
+
+export async function enrollManaged(
+  controlUrl: string,
+  token: string,
+  hostname: string,
+) {
+  expectOk(
+    await TunnetNative.command(
+      encodeCommand({ case: "enroll", value: { controlUrl, token, hostname } }),
+    ),
+  );
+}

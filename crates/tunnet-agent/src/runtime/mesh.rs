@@ -263,11 +263,21 @@ pub(crate) async fn start_mesh(
             })
             .context("cached snapshot missing enrolled network")?;
         let effective_mtu = config_store.load().effective.tunnel_mtu.value.max(576);
-        // Managed enrolment has no Direct address plan; peer reachability is
-        // driven by the coordinator's routes rather than a declared range.
+        // Desktop reaches peers through the coordinator's kernel routes. A
+        // host-supplied TUN declares its captured ranges up front, so it takes
+        // the network's range.
+        // ponytail: subnet routes are not captured on mobile; add them to this list when needed.
+        #[cfg(host_tun)]
+        let peer_cidrs = vec![
+            ipnet::Ipv4Net::new(membership_snap.assigned_ipv4, membership_snap.prefix)
+                .context("managed network prefix")?
+                .trunc(),
+        ];
+        #[cfg(not(host_tun))]
+        let peer_cidrs = Vec::new();
         (
             vec![membership_snap.assigned_ipv4],
-            Vec::new(),
+            peer_cidrs,
             effective_mtu,
             {
                 let mut dns = membership_snap.dns.clone();

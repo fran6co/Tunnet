@@ -126,11 +126,20 @@ message Snapshot {
 message Command {
   oneof op {
     Join join = 1;
+    Enroll enroll = 2;
   }
 }
 
 message Join {
   string invite_code = 1;
+}
+
+// Managed enrollment with a control-plane token.
+message Enroll {
+  string control_url = 1;
+  string token = 2;
+  // Empty keeps the name the host reported at start.
+  string hostname = 3;
 }
 
 message NativeResult {

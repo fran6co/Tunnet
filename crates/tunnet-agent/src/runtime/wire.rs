@@ -52,6 +52,10 @@ impl AgentHandle {
                 })
                 .await
                 .map(drop),
+            command::Op::Enroll(enroll) => {
+                self.enroll(&enroll.control_url, &enroll.token, &enroll.hostname)
+                    .await
+            }
         };
         match result {
             Ok(()) => NativeResult::ok(),
@@ -208,6 +212,43 @@ fn error_kind(value: AgentErrorKind) -> ErrorKind {
 mod tests {
     use super::*;
     use crate::runtime::snapshot::empty_snapshot;
+
+    #[tokio::test]
+    async fn enroll_failure_is_reported_and_retryable() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let runtime =
+            crate::runtime::AgentRuntime::start(crate::runtime::AgentConfig::new(dir.path()), None)
+                .await
+                .expect("start idle");
+        let handle = runtime.handle();
+        let enroll = |control_url: &str, token: &str| {
+            Command {
+                op: Some(command::Op::Enroll(pb::Enroll {
+                    control_url: control_url.into(),
+                    token: token.into(),
+                    hostname: String::new(),
+                })),
+            }
+            .encode_to_vec()
+        };
+        async fn run(handle: &AgentHandle, request: Vec<u8>) -> NativeResult {
+            NativeResult::decode(&handle.dispatch(&request).await[..]).expect("decode")
+        }
+
+        let missing = run(&handle, enroll("https://control.example", " ")).await;
+        assert_eq!(missing.kind, ErrorKind::InvalidRequest as i32);
+        assert_eq!(handle.snapshot().await.lifecycle, AgentLifecycle::Idle);
+
+        // The control-plane client refuses loopback, so this fails without network I/O.
+        let refused = run(&handle, enroll("http://127.0.0.1:9", "token")).await;
+        assert!(!refused.ok);
+        assert_eq!(refused.kind, ErrorKind::JoinFailed as i32);
+        assert_eq!(handle.snapshot().await.lifecycle, AgentLifecycle::Failed);
+
+        let retried = run(&handle, enroll("http://127.0.0.1:9", "token")).await;
+        assert_eq!(retried.kind, ErrorKind::JoinFailed as i32);
+        runtime.shutdown().await;
+    }
 
     #[test]
     fn snapshot_roundtrips_through_protobuf() {
