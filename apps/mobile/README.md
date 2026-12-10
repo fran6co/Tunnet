@@ -20,7 +20,7 @@ The bridge is one Expo module at
 | --- | --- |
 | `nativeStart` | Start the service/runtime |
 | `nativeStop` | Stop the requested connection |
-| `nativeJoin` | Join a network after runtime attachment |
+| `nativeCommand` | Run one protobuf `Command`, such as a join, after runtime attachment |
 | `nativeReleaseHost` | Release the native host |
 | `nativeSetLanAvailable` | Publish the Android LAN-permission fact |
 | `nativeSetSnapshotListener` | Publish raw protobuf snapshots |

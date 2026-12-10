@@ -133,7 +133,7 @@ fi
 required_exports=(
   Java_io_tunnet_android_TunnetNative_nativeStart
   Java_io_tunnet_android_TunnetNative_nativeStop
-  Java_io_tunnet_android_TunnetNative_nativeJoin
+  Java_io_tunnet_android_TunnetNative_nativeCommand
   Java_io_tunnet_android_TunnetNative_nativeReleaseHost
   Java_io_tunnet_android_TunnetNative_nativeSetLanAvailable
   Java_io_tunnet_android_TunnetNative_nativeSetSnapshotListener

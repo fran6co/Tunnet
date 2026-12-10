@@ -39,8 +39,13 @@ object TunnetNative {
         nativeReleaseHost()
     }
 
-    fun join(inviteCode: String, hostname: String): Result =
-        parse(nativeJoin(inviteCode, hostname))
+    /** Run one encoded `Command` and return its encoded [NativeResult]. */
+    fun command(request: ByteArray): ByteArray =
+        nativeCommand(request) ?: NativeResult.newBuilder()
+            .setKind(ErrorKind.ERROR_KIND_INTERNAL)
+            .setMessage("native call returned nothing")
+            .build()
+            .toByteArray()
 
     fun setLanAvailable(available: Boolean) {
         nativeSetLanAvailable(available)
@@ -81,7 +86,7 @@ object TunnetNative {
     private external fun nativeStart(stateDir: String, deviceName: String, vpnService: Any): ByteArray?
     private external fun nativeStop(): ByteArray?
     private external fun nativeReleaseHost()
-    private external fun nativeJoin(inviteCode: String, hostname: String): ByteArray?
+    private external fun nativeCommand(request: ByteArray): ByteArray?
     private external fun nativeSetLanAvailable(available: Boolean)
     private external fun nativeSetSnapshotListener(listener: SnapshotListener?)
 }

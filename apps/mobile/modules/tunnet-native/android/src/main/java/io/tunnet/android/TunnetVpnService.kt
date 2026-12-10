@@ -38,8 +38,9 @@ import kotlin.coroutines.coroutineContext
 /**
  * Android owner of the embedded agent.
  *
- * Start and stop take [ops]. Join runs off that mutex so Disconnect, revoke,
- * and destroy can cancel a pending join immediately.
+ * Start and stop take [ops]. Commands go straight to [TunnetNative.command],
+ * off that mutex, so Disconnect, revoke, and destroy can cancel a pending join
+ * immediately.
  * Snapshot observation is independent: detaching the listener does not stop
  * the runtime.
  */
@@ -52,7 +53,6 @@ class TunnetVpnService : VpnService() {
 
         const val ACTION_CONNECT = VpnHostPolicy.ACTION_CONNECT
         const val ACTION_DISCONNECT = VpnHostPolicy.ACTION_DISCONNECT
-        const val EXTRA_INVITE = "io.tunnet.android.INVITE"
 
         private val main = Handler(Looper.getMainLooper())
         private val _snapshotBytes = MutableStateFlow<ByteArray?>(null)
@@ -69,15 +69,6 @@ class TunnetVpnService : VpnService() {
             running?.let { service ->
                 service.enqueue { service.syncLanLocked() }
             }
-        }
-
-        fun requestJoin(invite: String): Boolean {
-            val service = running ?: return false
-            if (!service.alive || !service.desired.wanted || !service.agentAttached) {
-                return false
-            }
-            service.joinNetwork(invite)
-            return true
         }
 
         internal fun publishSnapshotBytes(bytes: ByteArray) {
@@ -129,7 +120,6 @@ class TunnetVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val decision = VpnHostPolicy.decide(
             action = intent?.action,
-            invite = intent?.getStringExtra(EXTRA_INVITE),
             wanted = desired.wanted,
         )
         desired.wanted = decision.wanted
@@ -140,13 +130,7 @@ class TunnetVpnService : VpnService() {
             }
             VpnHostPolicy.Command.Attach -> {
                 goForeground("Starting…")
-                val invite = decision.invite
-                scope.launch {
-                    val ready = ops.withLock { startAgentLocked() }
-                    if (ready) {
-                        issueJoin(invite)
-                    }
-                }
+                enqueue { startAgentLocked() }
                 return if (decision.sticky) START_STICKY else START_NOT_STICKY
             }
         }
@@ -188,19 +172,6 @@ class TunnetVpnService : VpnService() {
                 stopSelf()
                 false
             }
-        }
-    }
-
-    fun joinNetwork(invite: String) {
-        scope.launch { issueJoin(invite) }
-    }
-
-    private suspend fun issueJoin(invite: String?) {
-        if (invite.isNullOrBlank()) return
-        if (!alive || !desired.wanted || !agentAttached || !coroutineContext.isActive) return
-        when (val result = TunnetNative.join(invite, Build.MODEL ?: "android")) {
-            TunnetNative.Result.Ok -> Log.i(TAG, "join issued")
-            is TunnetNative.Result.Err -> Log.e(TAG, "join failed: ${result.message}")
         }
     }
 

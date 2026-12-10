@@ -1,13 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import { create, toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 
 import {
+  CommandSchema,
   DataPlane,
+  ErrorKind,
   Lifecycle,
+  NativeResultSchema,
   NetworkSchema,
   SnapshotSchema,
 } from "@/generated/tunnet/agent_pb";
-import { decodeRuntimeSnapshot } from "@/lib/tunnet-runtime";
+import {
+  decodeRuntimeSnapshot,
+  encodeCommand,
+  expectOk,
+  TunnetCommandError,
+} from "@/lib/tunnet-runtime";
 
 describe("decodeRuntimeSnapshot", () => {
   test("decodes the canonical protobuf wire format", () => {
@@ -30,5 +38,35 @@ describe("decodeRuntimeSnapshot", () => {
     expect(decoded.dataPlane).toBe(DataPlane.UP);
     expect(decoded.hostname).toBe("test-device");
     expect(decoded.networks[0]?.networkId).toBe("network-id");
+  });
+});
+
+describe("commands", () => {
+  test("a join encodes as Command.join", () => {
+    const bytes = encodeCommand({ case: "join", value: { inviteCode: "abc" } });
+
+    const decoded = fromBinary(CommandSchema, bytes);
+    expect(decoded.op.case).toBe("join");
+    expect(decoded.op.value?.inviteCode).toBe("abc");
+  });
+
+  test("a failed result throws with its error kind", () => {
+    const failed = toBinary(
+      NativeResultSchema,
+      create(NativeResultSchema, {
+        kind: ErrorKind.ALREADY_JOINED,
+        message: "already in a network",
+      }),
+    );
+
+    expect(() => expectOk(failed)).toThrow(TunnetCommandError);
+    try {
+      expectOk(failed);
+    } catch (cause) {
+      expect((cause as TunnetCommandError).kind).toBe(ErrorKind.ALREADY_JOINED);
+    }
+    expectOk(
+      toBinary(NativeResultSchema, create(NativeResultSchema, { ok: true })),
+    );
   });
 });

@@ -12,7 +12,9 @@ import expo.modules.kotlin.activityresult.AppContextActivityResultContract
 import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.functions.Coroutine
 import io.tunnet.android.LocalNetworkAccess
+import io.tunnet.android.TunnetNative
 import io.tunnet.android.TunnetVpnService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TunnetNativeModule : Module() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -60,17 +63,16 @@ class TunnetNativeModule : Module() {
             TunnetVpnService.pushLanAvailability()
         }
 
-        AsyncFunction("start") { invite: String? ->
+        AsyncFunction("start") {
             val context = requireReactContext()
             check(VpnService.prepare(context) == null) {
                 "VPN permission must be granted before starting Tunnet"
             }
-            val intent = Intent(context, TunnetVpnService::class.java)
-                .setAction(TunnetVpnService.ACTION_CONNECT)
-            if (!invite.isNullOrBlank()) {
-                intent.putExtra(TunnetVpnService.EXTRA_INVITE, invite.trim())
-            }
-            ContextCompat.startForegroundService(context, intent)
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, TunnetVpnService::class.java)
+                    .setAction(TunnetVpnService.ACTION_CONNECT),
+            )
         }
 
         AsyncFunction("stop") {
@@ -81,11 +83,9 @@ class TunnetNativeModule : Module() {
             )
         }
 
-        AsyncFunction("joinNetwork") { inviteCode: String ->
-            check(inviteCode.isNotBlank()) { "inviteCode must not be blank" }
-            check(TunnetVpnService.requestJoin(inviteCode.trim())) {
-                "Tunnet runtime is not ready"
-            }
+        // Blocks until the agent answers; a join can wait on coordinator approval.
+        AsyncFunction("command") Coroutine { request: ByteArray ->
+            withContext(Dispatchers.IO) { TunnetNative.command(request) }
         }
 
         AsyncFunction("getPlatformState") {

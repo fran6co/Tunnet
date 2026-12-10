@@ -1,10 +1,11 @@
-//! Protobuf encoding of [`super::AgentSnapshot`] for host FFIs.
+//! Protobuf encoding of [`super::AgentSnapshot`] and host commands for FFIs.
 //!
 //! Types are generated from `proto/tunnet/agent.proto`. Field numbers in that
 //! file are the compatibility contract.
 
 use prost::Message;
 
+use super::handle::{AgentHandle, JoinRequest};
 use super::snapshot::{
     AgentErrorInfo, AgentErrorKind, AgentLifecycle, AgentMode, AgentNetwork, AgentPeer, AgentRole,
     AgentSnapshot, DataPlaneState, PeerConnKind, PeerPath,
@@ -14,11 +15,51 @@ mod pb {
     include!(concat!(env!("OUT_DIR"), "/tunnet.agent.rs"));
 }
 
+use pb::{Command, command};
 pub use pb::{
     DataPlane, ErrorKind, Lifecycle, Mode, NativeResult, Network, Peer, Role, Snapshot,
     SnapshotError,
 };
 pub use pb::{PeerConn, PeerPath as WirePeerPath};
+
+impl AgentHandle {
+    /// Run one encoded [`Command`] and return its encoded [`NativeResult`].
+    pub async fn dispatch(&self, request: &[u8]) -> Vec<u8> {
+        let op = match Command::decode(request) {
+            Ok(Command { op: Some(op) }) => op,
+            Ok(Command { op: None }) => {
+                return NativeResult::err(
+                    AgentErrorKind::InvalidRequest,
+                    "command carries no operation",
+                )
+                .to_vec();
+            }
+            Err(e) => {
+                return NativeResult::err(
+                    AgentErrorKind::InvalidRequest,
+                    format!("malformed command: {e}"),
+                )
+                .to_vec();
+            }
+        };
+        let result = match op {
+            command::Op::Join(join) => self
+                .join(JoinRequest {
+                    invite_code: join.invite_code,
+                    hostname: None,
+                    auto_accept_firewall: true,
+                    no_encrypt_state: false,
+                })
+                .await
+                .map(drop),
+        };
+        match result {
+            Ok(()) => NativeResult::ok(),
+            Err(e) => NativeResult::err(e.kind, e.message),
+        }
+        .to_vec()
+    }
+}
 
 impl NativeResult {
     pub fn ok() -> Self {
