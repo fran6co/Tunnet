@@ -2,7 +2,6 @@ package io.tunnet.android
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,38 +51,14 @@ class HostLifecycleTest {
 
     @Test
     fun stickyNullIntentReconnectsOnlyWhenWanted() {
-        val running = VpnHostPolicy.decide(null, null, wanted = true)
+        val running = VpnHostPolicy.decide(null, wanted = true)
         assertEquals(VpnHostPolicy.Command.Attach, running.command)
         assertTrue(running.sticky)
-        assertNull(running.invite)
 
-        val stopped = VpnHostPolicy.decide(null, null, wanted = false)
+        val stopped = VpnHostPolicy.decide(null, wanted = false)
         assertEquals(VpnHostPolicy.Command.Stop, stopped.command)
         assertFalse(stopped.sticky)
         assertFalse(stopped.wanted)
-    }
-
-    @Test
-    fun joinWhileStoppedCarriesInviteOnConnect() {
-        val d = VpnHostPolicy.decide(
-            VpnHostPolicy.ACTION_CONNECT,
-            "  invite-code  ",
-            wanted = false,
-        )
-        assertEquals(VpnHostPolicy.Command.Attach, d.command)
-        assertEquals("invite-code", d.invite)
-        assertTrue(d.wanted)
-    }
-
-    @Test
-    fun joinWhileAlreadyRunningStillAttachesWithInvite() {
-        val d = VpnHostPolicy.decide(
-            VpnHostPolicy.ACTION_CONNECT,
-            "invite-code",
-            wanted = true,
-        )
-        assertEquals(VpnHostPolicy.Command.Attach, d.command)
-        assertEquals("invite-code", d.invite)
     }
 
     @Test
@@ -105,14 +80,8 @@ class HostLifecycleTest {
         assertFalse(d.sticky)
     }
 
-    @Test
-    fun emptyInviteIsDropped() {
-        val d = VpnHostPolicy.decide(VpnHostPolicy.ACTION_CONNECT, "   ", wanted = false)
-        assertNull(d.invite)
-    }
-
     private fun decide(action: String, wanted: Boolean) =
-        VpnHostPolicy.decide(action, invite = null, wanted = wanted)
+        VpnHostPolicy.decide(action, wanted = wanted)
 }
 
 class DesiredConnectionTest {

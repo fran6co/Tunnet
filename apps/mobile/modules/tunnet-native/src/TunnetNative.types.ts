@@ -18,10 +18,10 @@ export type TunnetNativeEvents = {
 };
 
 export type TunnetNativeModule = {
-  start(invite?: string): Promise<void>;
+  start(): Promise<void>;
   stop(): Promise<void>;
-  /** Rejects until the native runtime is ready. Use `start(inviteCode)` for the initial join. */
-  joinNetwork(inviteCode: string): Promise<void>;
+  /** Takes an encoded `Command` and resolves with an encoded `NativeResult`. */
+  command(request: Uint8Array): Promise<Uint8Array>;
   getPlatformState(): Promise<TunnetPlatformState>;
   requestVpnPermission(): Promise<boolean>;
   requestLocalNetworkPermission(): Promise<boolean>;

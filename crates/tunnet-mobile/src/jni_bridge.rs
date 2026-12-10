@@ -1,7 +1,8 @@
 //! JNI surface for `io.tunnet.android.TunnetNative`.
 //!
-//! Commands return protobuf `NativeResult`. Snapshots are pushed as protobuf
-//! `Snapshot` bytes through `SnapshotListener.onSnapshot`. Runtime/network
+//! Commands take protobuf `Command` and return protobuf `NativeResult`.
+//! Snapshots are pushed as protobuf `Snapshot` bytes through
+//! `SnapshotListener.onSnapshot`. Runtime/network
 //! threads never wait on Java: encoded snapshots land in a latest-wins slot
 //! and a dedicated delivery thread attaches to the JVM.
 //!
@@ -18,14 +19,12 @@ use jni::objects::{Global, JByteArray, JClass, JObject, JObjectArray, JString, J
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use tunnet_agent::android_tun::{self, TunProvider, TunRequest};
 use tunnet_agent::{
-    AgentError, AgentErrorKind, JoinRequest, LatestSlot, MulticastHost, PlatformSealer, SealError,
-    SealErrorKind, WireNativeResult, clear_multicast_host, sanitize_hostname, set_multicast_host,
-    set_platform_sealer,
+    AgentErrorKind, LatestSlot, MulticastHost, PlatformSealer, SealError, SealErrorKind,
+    WireNativeResult, clear_multicast_host, set_multicast_host, set_platform_sealer,
 };
 
-use crate::session::{AgentSession, CommandExecutor};
+use crate::host::{self, Started};
 
-static SESSION: Mutex<Option<AgentSession>> = Mutex::new(None);
 static LISTENER: Mutex<Option<PinnedListener>> = Mutex::new(None);
 static LISTENER_EPOCH: AtomicU64 = AtomicU64::new(0);
 static DELIVERY: Mutex<Option<Delivery>> = Mutex::new(None);
@@ -295,20 +294,8 @@ fn err_anyhow(error: &anyhow::Error) -> Vec<u8> {
     WireNativeResult::err(AgentErrorKind::Internal, format!("{error:#}")).to_vec()
 }
 
-fn err_agent(err: &AgentError) -> Vec<u8> {
-    WireNativeResult::err(err.kind, err.message.clone()).to_vec()
-}
-
 fn read_string(env: &Env, value: &JString<'_>) -> jni::errors::Result<String> {
     value.try_to_string(env)
-}
-
-fn command_runtime() -> Result<(tunnet_agent::AgentHandle, CommandExecutor)> {
-    let guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-    let session = guard
-        .as_ref()
-        .ok_or_else(|| anyhow::anyhow!("agent session is missing; call nativeStart first"))?;
-    Ok((session.handle().clone(), session.runtime_handle()))
 }
 
 fn install_provider(env: &mut Env, service: &JObject) -> Result<()> {
@@ -375,19 +362,14 @@ fn attach_or_start(
     install_multicast_host(env, service)?;
     install_sealer(env)?;
 
-    let mut guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(session) = guard.as_ref() {
-        tracing::info!("nativeStart rebound TUN provider; existing agent kept");
-        start_delivery(env.get_java_vm()?, session.latest().clone())?;
-        return Ok(());
-    }
-
-    match AgentSession::start(state_dir, device_name) {
-        Ok(session) => {
+    match host::start(state_dir, device_name) {
+        Ok((Started::Attached, latest)) => {
+            tracing::info!("nativeStart rebound TUN provider; existing agent kept");
+            start_delivery(env.get_java_vm()?, latest)
+        }
+        Ok((Started::Created, latest)) => {
             tracing::info!("nativeStart created agent runtime");
-            start_delivery(env.get_java_vm()?, session.latest().clone())?;
-            *guard = Some(session);
-            Ok(())
+            start_delivery(env.get_java_vm()?, latest)
         }
         Err(e) => {
             drop_host_bridges();
@@ -397,14 +379,8 @@ fn attach_or_start(
 }
 
 fn stop_session() {
-    let session = {
-        let mut guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-        guard.take()
-    };
     drop_host_bridges();
-    if let Some(session) = session {
-        session.stop();
-    }
+    host::stop();
     stop_delivery();
 }
 
@@ -585,57 +561,17 @@ pub extern "system" fn Java_io_tunnet_android_TunnetNative_nativeSetSnapshotList
         .resolve::<LogAndDefault>()
 }
 
+/// Run one protobuf `Command` to completion.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_tunnet_android_TunnetNative_nativeJoin<'local>(
+pub extern "system" fn Java_io_tunnet_android_TunnetNative_nativeCommand<'local>(
     mut unowned: EnvUnowned<'local>,
     _class: JClass<'local>,
-    invite_code: JString<'local>,
-    hostname: JString<'local>,
+    request: JByteArray<'local>,
 ) -> JByteArray<'local> {
     unowned
         .with_env(|env| -> jni::errors::Result<JByteArray> {
-            let invite_code = match read_string(env, &invite_code) {
-                Ok(s) => s,
-                Err(e) => {
-                    return env.byte_array_from_slice(&err_anyhow(&anyhow::anyhow!(e)));
-                }
-            };
-            let hostname = match read_string(env, &hostname) {
-                Ok(s) => sanitize_hostname(&s),
-                Err(e) => {
-                    return env.byte_array_from_slice(&err_anyhow(&anyhow::anyhow!(e)));
-                }
-            };
-            if invite_code.trim().is_empty() {
-                return env.byte_array_from_slice(&err_agent(&AgentError::new(
-                    AgentErrorKind::InvalidRequest,
-                    "invite code is empty",
-                )));
-            }
-            let request = JoinRequest {
-                invite_code: invite_code.trim().to_string(),
-                hostname: Some(hostname).filter(|h| !h.trim().is_empty()),
-                auto_accept_firewall: true,
-                no_encrypt_state: false,
-            };
-            let bytes = match command_runtime() {
-                Err(e) => err_anyhow(&e),
-                Ok((handle, rt)) => {
-                    let (tx, rx) = tokio::sync::oneshot::channel();
-                    let spawned = rt.spawn(async move {
-                        let _ = tx.send(handle.join(request).await);
-                    });
-                    match (spawned, rx.blocking_recv()) {
-                        (Some(_), Ok(Ok(_))) => ok_bytes(),
-                        (Some(_), Ok(Err(e))) => err_agent(&e),
-                        _ => err_agent(&AgentError::new(
-                            AgentErrorKind::Stopped,
-                            "runtime is stopped",
-                        )),
-                    }
-                }
-            };
-            env.byte_array_from_slice(&bytes)
+            let request = env.convert_byte_array(&request)?;
+            env.byte_array_from_slice(&host::command(&request))
         })
         .resolve::<LogAndDefault>()
 }

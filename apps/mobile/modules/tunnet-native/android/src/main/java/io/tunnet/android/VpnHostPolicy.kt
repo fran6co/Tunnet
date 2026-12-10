@@ -17,23 +17,19 @@ object VpnHostPolicy {
         val command: Command,
         val sticky: Boolean,
         val wanted: Boolean,
-        val invite: String?,
     )
 
-    fun decide(action: String?, invite: String?, wanted: Boolean): Decision {
-        val trimmedInvite = invite?.trim()?.takeIf { it.isNotEmpty() }
+    fun decide(action: String?, wanted: Boolean): Decision {
         return when (action) {
             ACTION_DISCONNECT -> Decision(
                 command = Command.Stop,
                 sticky = false,
                 wanted = false,
-                invite = null,
             )
             ACTION_CONNECT -> Decision(
                 command = Command.Attach,
                 sticky = true,
                 wanted = true,
-                invite = trimmedInvite,
             )
             else -> {
                 if (wanted) {
@@ -41,15 +37,13 @@ object VpnHostPolicy {
                         command = Command.Attach,
                         sticky = true,
                         wanted = true,
-                        invite = null,
-                    )
+                            )
                 } else {
                     Decision(
                         command = Command.Stop,
                         sticky = false,
                         wanted = false,
-                        invite = null,
-                    )
+                            )
                 }
             }
         }

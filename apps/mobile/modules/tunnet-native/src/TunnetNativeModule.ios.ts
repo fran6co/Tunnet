@@ -15,7 +15,7 @@ const unsupportedOperation = async (operation: string): Promise<never> => {
 const module: TunnetNativeModule = {
   start: () => unsupportedOperation("start"),
   stop: () => unsupportedOperation("stop"),
-  joinNetwork: () => unsupportedOperation("joinNetwork"),
+  command: () => unsupportedOperation("command"),
   getPlatformState: async (): Promise<TunnetPlatformState> => ({
     supported: false,
     vpnPermissionGranted: false,

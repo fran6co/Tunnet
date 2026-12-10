@@ -122,6 +122,17 @@ message Snapshot {
   optional SnapshotError error = 9;
 }
 
+// Host-to-agent request. Every operation returns a NativeResult.
+message Command {
+  oneof op {
+    Join join = 1;
+  }
+}
+
+message Join {
+  string invite_code = 1;
+}
+
 message NativeResult {
   bool ok = 1;
   ErrorKind kind = 2;

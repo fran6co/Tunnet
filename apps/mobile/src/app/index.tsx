@@ -24,6 +24,7 @@ import {
   Lifecycle,
   type Snapshot,
 } from "@/generated/tunnet/agent_pb";
+import { joinNetwork } from "@/lib/tunnet";
 import { decodeRuntimeSnapshot } from "@/lib/tunnet-runtime";
 import { cn } from "@/lib/utils";
 
@@ -214,7 +215,7 @@ export default function FoundationDiagnosticsScreen() {
               disabled={busy || inviteCode.trim().length === 0}
               onPress={() =>
                 void run(async () => {
-                  await TunnetNative.joinNetwork(inviteCode.trim());
+                  await joinNetwork(inviteCode.trim());
                   setInviteCode("");
                 })
               }
