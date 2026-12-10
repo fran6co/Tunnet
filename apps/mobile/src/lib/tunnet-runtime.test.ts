@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import {
+  create,
+  fromBinary,
+  type MessageInitShape,
+  toBinary,
+} from "@bufbuild/protobuf";
 
 import {
   CommandSchema,
@@ -11,9 +16,11 @@ import {
   SnapshotSchema,
 } from "@/generated/tunnet/agent_pb";
 import {
+  connectionStatus,
   decodeRuntimeSnapshot,
   encodeCommand,
   expectOk,
+  isNotRunningYet,
   TunnetCommandError,
 } from "@/lib/tunnet-runtime";
 
@@ -80,5 +87,52 @@ describe("commands", () => {
     expectOk(
       toBinary(NativeResultSchema, create(NativeResultSchema, { ok: true })),
     );
+  });
+});
+
+describe("connection status", () => {
+  const snapshot = (init: MessageInitShape<typeof SnapshotSchema>) =>
+    create(SnapshotSchema, init);
+
+  test("is disconnected whenever the VPN is off", () => {
+    expect(
+      connectionStatus(false, snapshot({ lifecycle: Lifecycle.RUNNING })).tone,
+    ).toBe("off");
+  });
+
+  test("is connected only with traffic flowing", () => {
+    const running = { lifecycle: Lifecycle.RUNNING };
+    expect(
+      connectionStatus(true, snapshot({ ...running, dataPlane: DataPlane.UP }))
+        .tone,
+    ).toBe("connected");
+    expect(
+      connectionStatus(
+        true,
+        snapshot({ ...running, dataPlane: DataPlane.DOWN }),
+      ).tone,
+    ).toBe("busy");
+  });
+
+  test("shows the agent's error when it failed", () => {
+    const status = connectionStatus(
+      true,
+      snapshot({
+        lifecycle: Lifecycle.FAILED,
+        error: { kind: ErrorKind.JOIN_FAILED, message: "token expired" },
+      }),
+    );
+    expect(status).toEqual({ label: "token expired", tone: "error" });
+  });
+
+  test("treats a not-yet-started agent as retryable", () => {
+    expect(
+      isNotRunningYet(new TunnetCommandError(ErrorKind.STOPPED, "stopped")),
+    ).toBe(true);
+    expect(
+      isNotRunningYet(new TunnetCommandError(ErrorKind.JOIN_FAILED, "no")),
+    ).toBe(false);
+    expect(isNotRunningYet({ code: "ERR_TUNNET_NOT_RUNNING" })).toBe(true);
+    expect(isNotRunningYet(new Error("other"))).toBe(false);
   });
 });
