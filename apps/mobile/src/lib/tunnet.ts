@@ -2,11 +2,18 @@ import TunnetNative from "@tunnet-native/TunnetNativeModule";
 
 import { encodeCommand, expectOk } from "@/lib/tunnet-runtime";
 
-export async function joinNetwork(inviteCode: string) {
+export async function joinNetwork(inviteCode: string, hostname = "") {
   expectOk(
     await TunnetNative.command(
-      encodeCommand({ case: "join", value: { inviteCode } }),
+      encodeCommand({ case: "join", value: { inviteCode, hostname } }),
     ),
+  );
+}
+
+/** Leave every network and delete this device's identity. */
+export async function resetDevice() {
+  expectOk(
+    await TunnetNative.command(encodeCommand({ case: "reset", value: {} })),
   );
 }
 

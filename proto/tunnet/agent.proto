@@ -127,12 +127,18 @@ message Command {
   oneof op {
     Join join = 1;
     Enroll enroll = 2;
+    Reset reset = 3;
   }
 }
 
 message Join {
   string invite_code = 1;
+  // Empty keeps the name the host reported at start.
+  string hostname = 2;
 }
+
+// Leave every network and delete this device's state, identity included.
+message Reset {}
 
 // Managed enrollment with a control-plane token.
 message Enroll {

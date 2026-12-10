@@ -46,7 +46,7 @@ impl AgentHandle {
             command::Op::Join(join) => self
                 .join(JoinRequest {
                     invite_code: join.invite_code,
-                    hostname: None,
+                    hostname: Some(join.hostname).filter(|h| !h.trim().is_empty()),
                     auto_accept_firewall: true,
                     no_encrypt_state: false,
                 })
@@ -56,6 +56,7 @@ impl AgentHandle {
                 self.enroll(&enroll.control_url, &enroll.token, &enroll.hostname)
                     .await
             }
+            command::Op::Reset(_) => self.reset().await,
         };
         match result {
             Ok(()) => NativeResult::ok(),
@@ -247,6 +248,33 @@ mod tests {
 
         let retried = run(&handle, enroll("http://127.0.0.1:9", "token")).await;
         assert_eq!(retried.kind, ErrorKind::JoinFailed as i32);
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn reset_deletes_persisted_state() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let runtime =
+            crate::runtime::AgentRuntime::start(crate::runtime::AgentConfig::new(dir.path()), None)
+                .await
+                .expect("start idle");
+        let leftover = dir.path().join("secrets.sealed");
+        std::fs::write(&leftover, b"identity").expect("write");
+
+        let request = Command {
+            op: Some(command::Op::Reset(pb::Reset {})),
+        }
+        .encode_to_vec();
+        let result =
+            NativeResult::decode(&runtime.handle().dispatch(&request).await[..]).expect("decode");
+
+        assert!(result.ok, "{}", result.message);
+        assert!(!leftover.exists());
+        assert!(dir.path().is_dir());
+        assert_eq!(
+            runtime.handle().snapshot().await.lifecycle,
+            AgentLifecycle::Idle
+        );
         runtime.shutdown().await;
     }
 

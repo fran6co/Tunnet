@@ -222,6 +222,48 @@ impl AgentHandle {
         .await
     }
 
+    /// Leave every network: stop the mesh and delete all persisted state, identity included.
+    pub(crate) async fn reset(&self) -> Result<(), AgentError> {
+        let mut phase = self.inner.phase.write().await;
+        match &*phase {
+            Phase::Joining | Phase::PendingApproval | Phase::Activating | Phase::Stopping => {
+                return Err(AgentError::new(
+                    AgentErrorKind::Busy,
+                    "runtime is already changing state",
+                ));
+            }
+            Phase::Stopped => {
+                return Err(AgentError::new(
+                    AgentErrorKind::Stopped,
+                    "runtime is stopped",
+                ));
+            }
+            Phase::Idle | Phase::Failed(_) | Phase::Mesh(_) => {}
+        }
+        self.publish(self.transition_snapshot(AgentLifecycle::Stopping));
+        if let Phase::Mesh(mesh) = std::mem::replace(&mut *phase, Phase::Idle) {
+            mesh.drain().await;
+        }
+        #[cfg(feature = "local-api")]
+        self.inner.api_watch.send_replace(None);
+
+        let root = self.inner.paths.root();
+        let wiped = match std::fs::remove_dir_all(root) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => std::fs::create_dir_all(root),
+        };
+        if let Err(e) = wiped {
+            let err = AgentError::new(
+                AgentErrorKind::Internal,
+                format!("delete state in {}: {e}", root.display()),
+            );
+            self.fail_locked(&mut phase, err.clone());
+            return Err(err);
+        }
+        self.publish(self.base_snapshot(AgentLifecycle::Idle));
+        Ok(())
+    }
+
     async fn begin_admission(&self) -> Result<(), AgentError> {
         let mut phase = self.inner.phase.write().await;
         self.require_idle(&phase)?;
