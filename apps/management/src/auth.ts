@@ -51,6 +51,19 @@ const db = getDb();
 const dashboardOrigin = getDashboardUrl();
 const managementOrigin = getManagementUrl();
 
+/**
+ * Operator-trusted OIDC origins (comma-separated, wildcards allowed).
+ *
+ * better-auth requires the discovery URL and every endpoint in the discovery
+ * document to be trusted before a provider can be saved, but the provider-derived
+ * origins below only exist once it is saved. These let the first provider of an
+ * IdP be registered, e.g. `https://accounts.google.com,https://*.googleapis.com`.
+ */
+const ssoOperatorOrigins = (process.env.TUNNET_SSO_TRUSTED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 function getSharedCookieDomain(): string | undefined {
   const configured = process.env.BETTER_AUTH_COOKIE_DOMAIN?.trim();
   if (configured) return configured;
@@ -224,7 +237,7 @@ function buildAuth(license: LicenseManager) {
   }
 
   async function ssoTrustedOrigins(): Promise<string[]> {
-    const origins = new Set<string>([dashboardOrigin]);
+    const origins = new Set<string>([dashboardOrigin, ...ssoOperatorOrigins]);
     try {
       const providers = await db.query.ssoProvider.findMany();
       for (const provider of providers) {
