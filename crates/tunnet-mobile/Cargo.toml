@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license = "MPL-2.0"
-description = "Tunnet agent embedded in a mobile app process (Android VpnService)"
+description = "Tunnet agent embedded in a mobile app process (Android VpnService, iOS Packet Tunnel)"
 repository = "https://github.com/tunnetio/Tunnet"
 publish = false
 
@@ -28,6 +28,10 @@ tracing.workspace = true
 ndk-context = "0.1"
 jni = { version = "0.22", default-features = false }
 tracing-android = "0.2"
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+tracing-oslog = "0.3"
 tracing-subscriber.workspace = true
 
 [dev-dependencies]

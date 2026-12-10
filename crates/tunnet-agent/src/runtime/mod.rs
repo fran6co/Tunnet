@@ -18,7 +18,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use tunnet_core::{PersistedState, StatePaths};
 
-pub use bridge::LatestSlot;
+pub use bridge::{LatestSlot, SlotWait};
 pub use handle::{
     AgentError, AgentErrorInfo, AgentErrorKind, AgentHandle, AgentLifecycle, AgentMode,
     AgentNetwork, AgentPeer, AgentRole, AgentSnapshot, CreateRequest, DataPlaneState, JoinOutcome,
