@@ -1,6 +1,7 @@
 //! Platform-specific DEK wrapping: Windows DPAPI (TPM-capable), macOS Keychain.
 
 use super::SealTier;
+use crate::state::StatePaths;
 use anyhow::bail;
 
 /// Prefer the strongest available local seal.
@@ -50,33 +51,43 @@ pub fn unwrap_dek_tpm(_wrapped: &[u8]) -> anyhow::Result<[u8; 32]> {
     bail!("TPM/DPAPI seal not available on this platform")
 }
 
-#[cfg(target_os = "macos")]
-pub fn store_dek_keychain(dek: &[u8]) -> anyhow::Result<()> {
-    macos_keychain::store(dek)
+/// Keychain account for one state directory's DEK. A fixed account would let
+/// sealing one directory replace the key of every other directory of the user.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn keychain_account(paths: &StatePaths) -> String {
+    use sha2::{Digest, Sha256};
+    let root = std::fs::canonicalize(paths.root()).unwrap_or_else(|_| paths.root().to_owned());
+    let digest = Sha256::digest(root.as_os_str().as_encoded_bytes());
+    format!("state-dek:{}", hex::encode(&digest[..16]))
 }
 
 #[cfg(target_os = "macos")]
-pub fn load_dek_keychain() -> anyhow::Result<[u8; 32]> {
-    macos_keychain::load()
+pub fn store_dek_keychain(paths: &StatePaths, dek: &[u8]) -> anyhow::Result<()> {
+    macos_keychain::store(&keychain_account(paths), dek)
 }
 
 #[cfg(target_os = "macos")]
-pub fn delete_dek_keychain() -> anyhow::Result<()> {
-    macos_keychain::delete()
+pub fn load_dek_keychain(paths: &StatePaths) -> anyhow::Result<[u8; 32]> {
+    macos_keychain::load(&keychain_account(paths))
+}
+
+#[cfg(target_os = "macos")]
+pub fn delete_dek_keychain(paths: &StatePaths) -> anyhow::Result<()> {
+    macos_keychain::delete(&keychain_account(paths))
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn store_dek_keychain(_dek: &[u8]) -> anyhow::Result<()> {
+pub fn store_dek_keychain(_paths: &StatePaths, _dek: &[u8]) -> anyhow::Result<()> {
     bail!("Keychain not available on this platform")
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn load_dek_keychain() -> anyhow::Result<[u8; 32]> {
+pub fn load_dek_keychain(_paths: &StatePaths) -> anyhow::Result<[u8; 32]> {
     bail!("Keychain not available on this platform")
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn delete_dek_keychain() -> anyhow::Result<()> {
+pub fn delete_dek_keychain(_paths: &StatePaths) -> anyhow::Result<()> {
     Ok(())
 }
 
@@ -160,7 +171,10 @@ mod macos_keychain {
     };
 
     const SERVICE: &str = "com.tunnet.agent";
-    const ACCOUNT: &str = "state-dek";
+    /// Account every state directory shared before keys were per directory.
+    /// Read as a fallback so existing installs keep their key, but never
+    /// deleted here: another directory may still depend on it.
+    const LEGACY_ACCOUNT: &str = "state-dek";
     const SYSTEM_KEYCHAIN: &str = "/Library/Keychains/System.keychain";
 
     /// The keychain root processes must share.
@@ -181,31 +195,31 @@ mod macos_keychain {
             .context("open System keychain")
     }
 
-    pub fn store(dek: &[u8]) -> anyhow::Result<()> {
+    pub fn store(account: &str, dek: &[u8]) -> anyhow::Result<()> {
         if let Some(keychain) = root_keychain()? {
             // Delete then add, like the default-keychain path below, so the
             // new item gets a fresh access list for this binary.
-            if let Ok((_, item)) = keychain.find_generic_password(SERVICE, ACCOUNT) {
+            if let Ok((_, item)) = keychain.find_generic_password(SERVICE, account) {
                 item.delete();
             }
             return keychain
-                .add_generic_password(SERVICE, ACCOUNT, dek)
+                .add_generic_password(SERVICE, account, dek)
                 .context("System keychain add_generic_password");
         }
-        let _ = delete_generic_password(SERVICE, ACCOUNT);
-        set_generic_password(SERVICE, ACCOUNT, dek).context("Keychain set_generic_password")?;
+        let _ = delete_generic_password(SERVICE, account);
+        set_generic_password(SERVICE, account, dek).context("Keychain set_generic_password")?;
         Ok(())
     }
 
-    pub fn load() -> anyhow::Result<[u8; 32]> {
-        let data = match root_keychain()? {
-            Some(keychain) => keychain
-                .find_generic_password(SERVICE, ACCOUNT)
-                .context("System keychain find_generic_password")?
-                .0
-                .to_vec(),
-            None => {
-                get_generic_password(SERVICE, ACCOUNT).context("Keychain get_generic_password")?
+    pub fn load(account: &str) -> anyhow::Result<[u8; 32]> {
+        let data = match find(account) {
+            Ok(data) => data,
+            Err(err) => {
+                let Ok(data) = find(LEGACY_ACCOUNT) else {
+                    return Err(err);
+                };
+                store(account, &data).context("copy the legacy Keychain DEK")?;
+                data
             }
         };
         if data.len() != 32 {
@@ -216,14 +230,49 @@ mod macos_keychain {
         Ok(out)
     }
 
-    pub fn delete() -> anyhow::Result<()> {
+    fn find(account: &str) -> anyhow::Result<Vec<u8>> {
+        Ok(match root_keychain()? {
+            Some(keychain) => keychain
+                .find_generic_password(SERVICE, account)
+                .context("System keychain find_generic_password")?
+                .0
+                .to_vec(),
+            None => {
+                get_generic_password(SERVICE, account).context("Keychain get_generic_password")?
+            }
+        })
+    }
+
+    pub fn delete(account: &str) -> anyhow::Result<()> {
         if let Some(keychain) = root_keychain()? {
-            if let Ok((_, item)) = keychain.find_generic_password(SERVICE, ACCOUNT) {
+            if let Ok((_, item)) = keychain.find_generic_password(SERVICE, account) {
                 item.delete();
             }
             return Ok(());
         }
-        let _ = delete_generic_password(SERVICE, ACCOUNT);
+        let _ = delete_generic_password(SERVICE, account);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keychain_account_is_per_canonical_state_dir() {
+        let a = tempfile::TempDir::new().unwrap();
+        let b = tempfile::TempDir::new().unwrap();
+        let paths_a = StatePaths::from_dir(a.path().to_path_buf());
+        let account = keychain_account(&paths_a);
+
+        assert!(account.starts_with("state-dek:"));
+        assert_eq!(account, keychain_account(&paths_a));
+        assert_ne!(
+            account,
+            keychain_account(&StatePaths::from_dir(b.path().to_path_buf()))
+        );
+        let dotted = StatePaths::from_dir(a.path().join("."));
+        assert_eq!(account, keychain_account(&dotted));
     }
 }

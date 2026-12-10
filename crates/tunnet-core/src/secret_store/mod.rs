@@ -188,7 +188,7 @@ fn seal_secrets(
     let plain = serde_json::to_vec(&payload).context("serialize sensitive payload")?;
 
     let mut dek = Key::<Aes256Gcm>::generate();
-    let meta = dek_meta(tier, dek.as_slice())?;
+    let meta = dek_meta(paths, tier, dek.as_slice())?;
     let cipher = Aes256Gcm::new(&dek);
     let nonce = Nonce::generate();
     let ciphertext = cipher
@@ -224,7 +224,7 @@ pub fn load_secrets(paths: &StatePaths) -> anyhow::Result<(AgentSecrets, SealTie
 
     validate_meta(&meta)?;
     refuse_android_derived(meta.tier)?;
-    let dek = resolve_dek(&meta)?;
+    let dek = resolve_dek(paths, &meta)?;
     let dek = Zeroizing::new(dek);
     let cipher =
         Aes256Gcm::new_from_slice(dek.as_slice()).map_err(|_| anyhow::anyhow!("invalid DEK"))?;
@@ -256,7 +256,7 @@ pub fn load_secrets(paths: &StatePaths) -> anyhow::Result<(AgentSecrets, SealTie
     ))
 }
 
-fn dek_meta(tier: SealTier, dek: &[u8]) -> anyhow::Result<SealMeta> {
+fn dek_meta(paths: &StatePaths, tier: SealTier, dek: &[u8]) -> anyhow::Result<SealMeta> {
     Ok(match tier {
         SealTier::Plaintext => SealMeta {
             version: META_VERSION,
@@ -288,7 +288,7 @@ fn dek_meta(tier: SealTier, dek: &[u8]) -> anyhow::Result<SealMeta> {
             }
         }
         SealTier::Keychain => {
-            platform::store_dek_keychain(dek)?;
+            platform::store_dek_keychain(paths, dek)?;
             SealMeta {
                 version: META_VERSION,
                 tier,
@@ -337,7 +337,7 @@ fn validate_meta(meta: &SealMeta) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn resolve_dek(meta: &SealMeta) -> anyhow::Result<[u8; 32]> {
+fn resolve_dek(paths: &StatePaths, meta: &SealMeta) -> anyhow::Result<[u8; 32]> {
     match meta.tier {
         SealTier::Plaintext => {
             let hex = meta
@@ -374,7 +374,7 @@ fn resolve_dek(meta: &SealMeta) -> anyhow::Result<[u8; 32]> {
             dek.copy_from_slice(&plain);
             Ok(dek)
         }
-        SealTier::Keychain => platform::load_dek_keychain(),
+        SealTier::Keychain => platform::load_dek_keychain(paths),
         SealTier::Tpm => {
             let wrapped_hex = meta
                 .wrapped_dek_hex
@@ -444,7 +444,7 @@ pub fn clear_secrets(paths: &StatePaths) -> anyhow::Result<()> {
             std::fs::remove_file(&p).with_context(|| format!("remove {}", p.display()))?;
         }
     }
-    let _ = platform::delete_dek_keychain();
+    let _ = platform::delete_dek_keychain(paths);
     Ok(())
 }
 
