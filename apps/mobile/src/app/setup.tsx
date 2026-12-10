@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 type Mode = "managed" | "direct";
 
 export default function SetupScreen() {
-  const { refresh } = useTunnet();
+  const { refresh, membership } = useTunnet();
   const [mode, setMode] = useState<Mode>("managed");
   const [controlUrl, setControlUrl] = useState("");
   const [token, setToken] = useState("");
@@ -19,6 +19,12 @@ export default function SetupScreen() {
   const [deviceName, setDeviceName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
+
+  // Home needs the network the agent reports, which arrives after the command returns.
+  useEffect(() => {
+    if (connected && membership) router.replace("/");
+  }, [connected, membership]);
 
   const ready =
     mode === "managed"
@@ -36,10 +42,9 @@ export default function SetupScreen() {
         await joinNetwork(inviteCode.trim(), deviceName.trim());
       }
       await refresh();
-      router.replace("/");
+      setConnected(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
       setBusy(false);
     }
   }
