@@ -23,6 +23,7 @@ The management server derives the control plane admin API URL from `CONTROL_PLAN
 | `BETTER_AUTH_SECRET` | Auth signing secret (32+ chars) | `a-long-random-string-at-least-32-characters` |
 | `TUNNET_SERVICE_SECRET` | Internal API shared secret (management ↔ control) | `a-long-random-string-at-least-32-characters` |
 | `TUNNET_AUDIT_HMAC_KEY` | Audit integrity key (32+ chars) | `another-long-random-string-at-least-32-chars` |
+| `TUNNET_CA_ENCRYPTION_KEY` | Encrypts the organization CA private keys used by Tunnet Serve. Control and management must share it; changing it makes stored CA keys unreadable. 32 bytes, hex (64 chars) or base64 | `openssl rand -hex 32` |
 | `TUNNET_LICENSE` | Optional commercial license certificate | `/etc/tunnet/license.json` |
 | `TUNNET_SSO_TRUSTED_ORIGINS` | Management: comma-separated OIDC origins (wildcards allowed) trusted for SSO discovery. Needed to add the first provider of an IdP, since the issuer and every endpoint in its discovery document must be trusted | `https://accounts.google.com,https://*.googleapis.com` |
 
@@ -55,6 +56,7 @@ Tunnet rejects private, loopback, link-local, and DNS-rebinding control or manag
 | `TUNNET_INTERNAL_BIND` | Metrics/ready bind | `127.0.0.1:9090` |
 | `TUNNET_LICENSE` | Commercial license certificate (inline JSON, file path, or HTTPS URL). Unlocks Cloud/Enterprise features when valid. | - (Community) |
 | `TUNNET_AUDIT_HMAC_KEY` | Secret used to protect the audit integrity chain (32+ characters, required for Managed) | - |
+| `TUNNET_CA_ENCRYPTION_KEY` | Key for the organization CA private keys (32 bytes, hex or base64). Must match management. Without it, Tunnet Serve certificates are not replayed to reconnecting agents | - |
 | `TUNNET_AUDIT_STREAM_WEBHOOK_URL` | Optional HTTP endpoint that receives batched audit events as JSON | - |
 | `TUNNET_AUDIT_STREAM_WEBHOOK_HEADERS` | Optional comma-separated `Header:Value` pairs for the webhook | - |
 | `TUNNET_AUDIT_BUFFER_SIZE` | In-memory audit buffer capacity before drop | `8192` |
