@@ -285,6 +285,27 @@ pub struct DesiredRoutes {
 }
 
 impl DesiredRoutes {
+    /// Destinations a host-supplied TUN must capture.
+    ///
+    /// The default route becomes its two halves: `host_capture_routes` drops a
+    /// zero-length prefix as unintended. A host installs no gateway routes, so
+    /// exit exclusions (split-tunnel CIDRs, local LAN) are not honoured.
+    // ponytail: no exclusions; pass them to the host (iOS excludedRoutes, Android excludeRoute) if LAN access under an exit node matters.
+    #[cfg(any(host_tun, test))]
+    pub(crate) fn host_capture(&self) -> Vec<Ipv4Net> {
+        self.kinds(None, true)
+            .into_iter()
+            .flat_map(|kind| match kind {
+                RouteKind::ViaTun(cidr) if cidr.prefix_len() == 0 => vec![
+                    "0.0.0.0/1".parse().expect("lower half"),
+                    "128.0.0.0/1".parse().expect("upper half"),
+                ],
+                RouteKind::ViaTun(cidr) => vec![cidr],
+                RouteKind::ViaGw { .. } => vec![],
+            })
+            .collect()
+    }
+
     fn exit_exclude(&self) -> bool {
         (self.has_exit || self.profile.exit_node_endpoint_id.is_some())
             && self.profile.split_tunnel_mode == SplitTunnelMode::Exclude
@@ -660,6 +681,47 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn host_capture_covers_subnets_include_ranges_and_exit() {
+        let subnet: Ipv4Net = "192.168.50.0/24".parse().unwrap();
+        let mut profile = DeviceProfile::default();
+        let none =
+            desired_from_membership("tun", &profile, Ipv4Addr::LOCALHOST, 16, &[], false, &[]);
+        assert!(none.host_capture().is_empty());
+
+        let routed = desired_from_membership(
+            "tun",
+            &profile,
+            Ipv4Addr::LOCALHOST,
+            16,
+            &[subnet],
+            false,
+            &[],
+        );
+        assert_eq!(routed.host_capture(), vec![subnet]);
+
+        let exit = desired_from_membership(
+            "tun",
+            &profile,
+            Ipv4Addr::LOCALHOST,
+            16,
+            &[subnet],
+            true,
+            &[],
+        );
+        let capture = exit.host_capture();
+        assert!(capture.iter().all(|r| r.prefix_len() != 0));
+        for ip in [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(200, 0, 0, 1)] {
+            assert!(capture.iter().any(|r| r.contains(&ip)), "{ip} not captured");
+        }
+
+        profile.split_tunnel_mode = SplitTunnelMode::Include;
+        profile.split_tunnel_cidrs = vec!["172.16.0.0/12".parse().unwrap()];
+        let include =
+            desired_from_membership("tun", &profile, Ipv4Addr::LOCALHOST, 16, &[], true, &[]);
+        assert_eq!(include.host_capture(), profile.split_tunnel_cidrs);
+    }
 
     #[derive(Default)]
     struct MockState {

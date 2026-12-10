@@ -127,6 +127,9 @@ pub struct DataPlaneActor {
     dns_task: Option<tokio::task::JoinHandle<()>>,
     in_tun_dns: Option<std::sync::Arc<tunnet_core::dns::InTun>>,
     tun_if_index: Option<u32>,
+    /// Routes the host captures beyond the network's own range, from the control plane.
+    #[cfg(host_tun)]
+    host_capture: Vec<ipnet::Ipv4Net>,
 }
 
 impl Actor for DataPlaneActor {
@@ -152,6 +155,8 @@ impl Actor for DataPlaneActor {
             dns_task: None,
             in_tun_dns: None,
             tun_if_index: None,
+            #[cfg(host_tun)]
+            host_capture: Vec::new(),
         };
         if auto_up {
             // Reconstruct service after (re)start from durable state.
@@ -322,11 +327,21 @@ impl DataPlaneActor {
         &mut self,
         self_ref: kameo::actor::WeakActorRef<Self>,
     ) -> Result<(), DataPlaneError> {
+        #[cfg(host_tun)]
+        let routes: Vec<_> = self
+            .cfg
+            .peer_cidrs
+            .iter()
+            .chain(&self.host_capture)
+            .copied()
+            .collect();
+        #[cfg(not(host_tun))]
+        let routes = self.cfg.peer_cidrs.clone();
         let tun = Arc::new(
             crate::tun_io::build_tun_multi(
                 &self.cfg.ifname,
                 &self.cfg.local_addrs,
-                &self.cfg.peer_cidrs,
+                &routes,
                 32,
                 self.cfg.mtu,
             )
@@ -573,6 +588,32 @@ impl Message<ReconcileDirectState> for DataPlaneActor {
         } else {
             self.do_bring_up(ctx.actor_ref().downgrade()).await
         }
+    }
+}
+
+/// Replace the routes a host-supplied TUN captures beyond the network's range.
+#[cfg(host_tun)]
+pub struct SetHostCapture(pub Vec<ipnet::Ipv4Net>);
+
+#[cfg(host_tun)]
+impl Message<SetHostCapture> for DataPlaneActor {
+    type Reply = Result<(), DataPlaneError>;
+
+    async fn handle(
+        &mut self,
+        msg: SetHostCapture,
+        ctx: &mut Context<Self, Self::Reply>,
+    ) -> Self::Reply {
+        if msg.0 == self.host_capture {
+            return Ok(());
+        }
+        self.host_capture = msg.0;
+        if !self.up {
+            return Ok(());
+        }
+        // The host declares routes only when it establishes the tunnel.
+        self.teardown().await;
+        self.do_bring_up(ctx.actor_ref().downgrade()).await
     }
 }
 
