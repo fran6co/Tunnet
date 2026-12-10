@@ -212,6 +212,16 @@ produce drift:
 bun run --cwd apps/mobile uniwind:artifacts
 ```
 
+## Setup links
+
+`tunnet://setup` opens onboarding with its fields filled in:
+
+- `tunnet://setup?invite=<code>` for a Direct invite.
+- `tunnet://setup?url=<control URL>&token=<token>` for an organization.
+
+Values must be URL-encoded. A token in a link is as sensitive as the token
+itself, so share such links only over a trusted channel.
+
 ## Android behavior
 
 The app requests VPN consent only when the user starts or joins. LAN access and

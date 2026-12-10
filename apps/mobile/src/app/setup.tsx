@@ -1,9 +1,10 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
+import { setupPrefill } from "@/lib/setup-link";
 import { enrollManaged, joinNetwork, turnOn } from "@/lib/tunnet";
 import { useTunnet } from "@/lib/tunnet-context";
 import { cn } from "@/lib/utils";
@@ -12,10 +13,12 @@ type Mode = "managed" | "direct";
 
 export default function SetupScreen() {
   const { refresh, membership } = useTunnet();
-  const [mode, setMode] = useState<Mode>("managed");
-  const [controlUrl, setControlUrl] = useState("");
-  const [token, setToken] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const params = useLocalSearchParams();
+  const [prefill] = useState(() => setupPrefill(params));
+  const [mode, setMode] = useState<Mode>(prefill.mode);
+  const [controlUrl, setControlUrl] = useState(prefill.controlUrl);
+  const [token, setToken] = useState(prefill.token);
+  const [inviteCode, setInviteCode] = useState(prefill.inviteCode);
   const [deviceName, setDeviceName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
