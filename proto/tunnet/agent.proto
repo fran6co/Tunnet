@@ -138,6 +138,8 @@ message Join {
 message Enroll {
   string control_url = 1;
   string token = 2;
+  // Empty keeps the name the host reported at start.
+  string hostname = 3;
 }
 
 message NativeResult {

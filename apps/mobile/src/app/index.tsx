@@ -39,6 +39,7 @@ export default function FoundationDiagnosticsScreen() {
   const [inviteCode, setInviteCode] = useState("");
   const [controlUrl, setControlUrl] = useState("");
   const [enrollToken, setEnrollToken] = useState("");
+  const [deviceName, setDeviceName] = useState("");
   const [eventCount, setEventCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -248,6 +249,14 @@ export default function FoundationDiagnosticsScreen() {
               secureTextEntry
               value={enrollToken}
             />
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="rounded-lg border border-border bg-card px-4 py-3 text-foreground placeholder:text-muted-foreground"
+              onChangeText={setDeviceName}
+              placeholder="Device name (optional)"
+              value={deviceName}
+            />
             <Pressable
               accessibilityRole="button"
               className={cn(
@@ -264,7 +273,11 @@ export default function FoundationDiagnosticsScreen() {
               }
               onPress={() =>
                 void run(async () => {
-                  await enrollManaged(controlUrl.trim(), enrollToken.trim());
+                  await enrollManaged(
+                    controlUrl.trim(),
+                    enrollToken.trim(),
+                    deviceName.trim(),
+                  );
                   setEnrollToken("");
                 })
               }

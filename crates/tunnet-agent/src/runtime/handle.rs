@@ -181,7 +181,12 @@ impl AgentHandle {
     }
 
     /// Enroll into a Managed network with a control-plane token, then start the mesh.
-    pub(crate) async fn enroll(&self, control_url: &str, token: &str) -> Result<(), AgentError> {
+    pub(crate) async fn enroll(
+        &self,
+        control_url: &str,
+        token: &str,
+        hostname: &str,
+    ) -> Result<(), AgentError> {
         let control_url = control_url.trim();
         let token = token.trim();
         if control_url.is_empty() || token.is_empty() {
@@ -196,11 +201,10 @@ impl AgentHandle {
             token: Some(token.to_string()),
             org: None,
             network: None,
-            hostname: self
-                .inner
-                .config
-                .hostname
-                .clone()
+            hostname: Some(hostname.trim())
+                .filter(|h| !h.is_empty())
+                .map(sanitize_hostname)
+                .or_else(|| self.inner.config.hostname.clone())
                 .unwrap_or_else(|| "tunnet-node".into()),
             wait_secs: 600,
             labels: None,

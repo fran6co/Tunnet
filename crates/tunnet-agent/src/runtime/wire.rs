@@ -52,7 +52,10 @@ impl AgentHandle {
                 })
                 .await
                 .map(drop),
-            command::Op::Enroll(enroll) => self.enroll(&enroll.control_url, &enroll.token).await,
+            command::Op::Enroll(enroll) => {
+                self.enroll(&enroll.control_url, &enroll.token, &enroll.hostname)
+                    .await
+            }
         };
         match result {
             Ok(()) => NativeResult::ok(),
@@ -223,6 +226,7 @@ mod tests {
                 op: Some(command::Op::Enroll(pb::Enroll {
                     control_url: control_url.into(),
                     token: token.into(),
+                    hostname: String::new(),
                 })),
             }
             .encode_to_vec()
