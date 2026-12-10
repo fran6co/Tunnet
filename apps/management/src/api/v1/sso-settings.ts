@@ -7,8 +7,8 @@ import { auth } from "../../auth";
 import { writeAudit } from "../../lib/audit";
 import { db } from "../../lib/db";
 import { requirePlanFeature } from "../../lib/org-billing";
-import { withPendingSsoOrigins } from "../../lib/sso-pending-origins";
 import { toIso } from "../../lib/serialize";
+import { withPendingSsoOrigins } from "../../lib/sso-pending-origins";
 import { getAuth, requireAuth, requirePermission } from "./middleware/authz";
 import { notFound } from "./middleware/session";
 
@@ -136,23 +136,25 @@ export const ssoSettingsRoutes = new Elysia()
                 },
               );
             }
-            await withPendingSsoOrigins([parsed.issuer, discoveryEndpoint], () =>
-auth.api.updateSSOProvider({
-              headers: request.headers,
-              body: {
-                providerId: existing.providerId,
-                issuer: parsed.issuer,
-                domain: parsed.domain,
-                oidcConfig: {
-                  clientId: parsed.clientId,
-                  clientSecret: secret,
-                  ...(discoveryEndpoint ? { discoveryEndpoint } : {}),
-                  scopes,
-                  pkce: parsed.pkce ?? existingOidc.pkce ?? true,
-                },
-              },
-            }),
-);
+            await withPendingSsoOrigins(
+              [parsed.issuer, discoveryEndpoint],
+              () =>
+                auth.api.updateSSOProvider({
+                  headers: request.headers,
+                  body: {
+                    providerId: existing.providerId,
+                    issuer: parsed.issuer,
+                    domain: parsed.domain,
+                    oidcConfig: {
+                      clientId: parsed.clientId,
+                      clientSecret: secret,
+                      ...(discoveryEndpoint ? { discoveryEndpoint } : {}),
+                      scopes,
+                      pkce: parsed.pkce ?? existingOidc.pkce ?? true,
+                    },
+                  },
+                }),
+            );
 
             await writeAudit(db, {
               organizationId: authCtx.organizationId,
@@ -183,23 +185,23 @@ auth.api.updateSSOProvider({
           }
 
           await withPendingSsoOrigins([parsed.issuer, discoveryEndpoint], () =>
-auth.api.registerSSOProvider({
-            headers: request.headers,
-            body: {
-              providerId,
-              issuer: parsed.issuer,
-              domain: parsed.domain,
-              organizationId: authCtx.organizationId,
-              oidcConfig: {
-                clientId: parsed.clientId,
-                clientSecret: createSecret,
-                ...(discoveryEndpoint ? { discoveryEndpoint } : {}),
-                scopes,
-                pkce: parsed.pkce ?? true,
+            auth.api.registerSSOProvider({
+              headers: request.headers,
+              body: {
+                providerId,
+                issuer: parsed.issuer,
+                domain: parsed.domain,
+                organizationId: authCtx.organizationId,
+                oidcConfig: {
+                  clientId: parsed.clientId,
+                  clientSecret: createSecret,
+                  ...(discoveryEndpoint ? { discoveryEndpoint } : {}),
+                  scopes,
+                  pkce: parsed.pkce ?? true,
+                },
               },
-            },
-          }),
-);
+            }),
+          );
 
           await writeAudit(db, {
             organizationId: authCtx.organizationId,

@@ -33,7 +33,6 @@ import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { hierarchyBeforeHook } from "./auth/hierarchy-hooks";
 import { createDefaultNetwork } from "./lib/default-network";
-import { pendingSsoOrigins } from "./lib/sso-pending-origins";
 import {
   assertSeatCapacity,
   countOwnedOrganizationsTowardQuota,
@@ -46,6 +45,7 @@ import {
   setCloudBillingEnabled,
   softDeleteOrganization,
 } from "./lib/org-billing";
+import { pendingSsoOrigins } from "./lib/sso-pending-origins";
 
 const db = getDb();
 
