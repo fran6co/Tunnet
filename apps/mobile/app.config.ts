@@ -7,7 +7,7 @@ import { cargoWorkspaceVersion, resolveAppVersion } from "./config/version.js";
 
 const workspaceRoot = path.resolve(__dirname, "../..");
 
-function androidVersion() {
+function appVersion() {
   const cargoVersion = cargoWorkspaceVersion(
     readFileSync(path.join(workspaceRoot, "Cargo.toml"), "utf8"),
   );
@@ -19,7 +19,7 @@ function androidVersion() {
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const version = androidVersion();
+  const version = appVersion();
   const publicVersion = version.version;
 
   return {
@@ -50,6 +50,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       predictiveBackGestureEnabled: false,
     },
+    ios: {
+      ...config.ios,
+      bundleIdentifier: process.env.TUNNET_IOS_BUNDLE_ID ?? "io.tunnet.ios",
+      appleTeamId: process.env.TUNNET_APPLE_TEAM_ID,
+      buildNumber: String(version.versionCode),
+      entitlements: {
+        "com.apple.developer.networking.networkextension": [
+          "packet-tunnel-provider",
+        ],
+      },
+    },
     plugins: [
       "expo-router",
       [
@@ -74,6 +85,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       "./plugins/with-tunnet-android",
+      "./plugins/with-tunnet-ios",
     ],
     experiments: {
       autolinkingModuleResolution: true,
