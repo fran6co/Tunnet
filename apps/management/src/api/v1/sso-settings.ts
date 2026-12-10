@@ -7,6 +7,7 @@ import { auth } from "../../auth";
 import { writeAudit } from "../../lib/audit";
 import { db } from "../../lib/db";
 import { requirePlanFeature } from "../../lib/org-billing";
+import { withPendingSsoOrigins } from "../../lib/sso-pending-origins";
 import { toIso } from "../../lib/serialize";
 import { getAuth, requireAuth, requirePermission } from "./middleware/authz";
 import { notFound } from "./middleware/session";
@@ -135,7 +136,8 @@ export const ssoSettingsRoutes = new Elysia()
                 },
               );
             }
-            await auth.api.updateSSOProvider({
+            await withPendingSsoOrigins([parsed.issuer, discoveryEndpoint], () =>
+auth.api.updateSSOProvider({
               headers: request.headers,
               body: {
                 providerId: existing.providerId,
@@ -149,7 +151,8 @@ export const ssoSettingsRoutes = new Elysia()
                   pkce: parsed.pkce ?? existingOidc.pkce ?? true,
                 },
               },
-            });
+            }),
+);
 
             await writeAudit(db, {
               organizationId: authCtx.organizationId,
@@ -179,7 +182,8 @@ export const ssoSettingsRoutes = new Elysia()
             );
           }
 
-          await auth.api.registerSSOProvider({
+          await withPendingSsoOrigins([parsed.issuer, discoveryEndpoint], () =>
+auth.api.registerSSOProvider({
             headers: request.headers,
             body: {
               providerId,
@@ -194,7 +198,8 @@ export const ssoSettingsRoutes = new Elysia()
                 pkce: parsed.pkce ?? true,
               },
             },
-          });
+          }),
+);
 
           await writeAudit(db, {
             organizationId: authCtx.organizationId,

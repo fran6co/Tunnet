@@ -33,6 +33,7 @@ import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { hierarchyBeforeHook } from "./auth/hierarchy-hooks";
 import { createDefaultNetwork } from "./lib/default-network";
+import { pendingSsoOrigins } from "./lib/sso-pending-origins";
 import {
   assertSeatCapacity,
   countOwnedOrganizationsTowardQuota,
@@ -224,7 +225,7 @@ function buildAuth(license: LicenseManager) {
   }
 
   async function ssoTrustedOrigins(): Promise<string[]> {
-    const origins = new Set<string>([dashboardOrigin]);
+    const origins = new Set<string>([dashboardOrigin, ...pendingSsoOrigins]);
     try {
       const providers = await db.query.ssoProvider.findMany();
       for (const provider of providers) {
