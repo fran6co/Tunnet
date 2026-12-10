@@ -8,7 +8,7 @@ import { writeAudit } from "../../lib/audit";
 import { db } from "../../lib/db";
 import { requirePlanFeature } from "../../lib/org-billing";
 import { toIso } from "../../lib/serialize";
-import { withPendingSsoOrigins } from "../../lib/sso-pending-origins";
+import { withTrustedSsoOrigins } from "../../lib/sso-pending-origins";
 import { getAuth, requireAuth, requirePermission } from "./middleware/authz";
 import { notFound } from "./middleware/session";
 
@@ -136,7 +136,8 @@ export const ssoSettingsRoutes = new Elysia()
                 },
               );
             }
-            await withPendingSsoOrigins(
+            await withTrustedSsoOrigins(
+ await auth.$context,
               [parsed.issuer, discoveryEndpoint],
               () =>
                 auth.api.updateSSOProvider({
@@ -184,7 +185,8 @@ export const ssoSettingsRoutes = new Elysia()
             );
           }
 
-          await withPendingSsoOrigins([parsed.issuer, discoveryEndpoint], () =>
+          await withTrustedSsoOrigins(
+ await auth.$context,[parsed.issuer, discoveryEndpoint], () =>
             auth.api.registerSSOProvider({
               headers: request.headers,
               body: {

@@ -45,7 +45,6 @@ import {
   setCloudBillingEnabled,
   softDeleteOrganization,
 } from "./lib/org-billing";
-import { pendingSsoOrigins } from "./lib/sso-pending-origins";
 
 const db = getDb();
 
@@ -225,7 +224,7 @@ function buildAuth(license: LicenseManager) {
   }
 
   async function ssoTrustedOrigins(): Promise<string[]> {
-    const origins = new Set<string>([dashboardOrigin, ...pendingSsoOrigins]);
+    const origins = new Set<string>([dashboardOrigin]);
     try {
       const providers = await db.query.ssoProvider.findMany();
       for (const provider of providers) {

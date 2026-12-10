@@ -1,21 +1,23 @@
 import { expect, test } from "bun:test";
-import {
-  pendingSsoOrigins,
-  withPendingSsoOrigins,
-} from "./sso-pending-origins";
+import { withTrustedSsoOrigins } from "./sso-pending-origins";
 
 test("issuer origin is trusted only while the provider is being saved", async () => {
-  const seen = await withPendingSsoOrigins(
-    ["https://accounts.google.com", null, "not a url"],
-    async () => [...pendingSsoOrigins],
+  const ctx = { trustedOrigins: ["https://dashboard.example.com"] };
+  const seen = await withTrustedSsoOrigins(
+    ctx,
+    ["https://accounts.google.com/", null, "not a url"],
+    async () => [...ctx.trustedOrigins],
   );
-  expect(seen).toEqual(["https://accounts.google.com"]);
-  expect(pendingSsoOrigins.size).toBe(0);
+  expect(seen).toEqual([
+    "https://dashboard.example.com",
+    "https://accounts.google.com",
+  ]);
+  expect(ctx.trustedOrigins).toEqual(["https://dashboard.example.com"]);
 
   await expect(
-    withPendingSsoOrigins(["https://idp.example.com"], async () => {
+    withTrustedSsoOrigins(ctx, ["https://idp.example.com"], async () => {
       throw new Error("register failed");
     }),
   ).rejects.toThrow("register failed");
-  expect(pendingSsoOrigins.size).toBe(0);
+  expect(ctx.trustedOrigins).toEqual(["https://dashboard.example.com"]);
 });

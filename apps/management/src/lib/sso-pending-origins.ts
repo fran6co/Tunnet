@@ -1,16 +1,17 @@
 /**
- * Origins of SSO providers that are being saved right now.
+ * Trust the origins of an SSO provider while it is being saved.
  *
- * better-auth checks an OIDC issuer's discovery URL against `trustedOrigins`
- * before the provider row exists, and `trustedOrigins` only lists providers
- * already in the database. Without this, the first provider of an issuer can
- * never be registered ("Untrusted OIDC discovery URL"). The caller has already
- * passed the `sso:update` permission check, the same trust the origin gets
- * once the row is saved.
+ * Server-side `auth.api` calls use the trusted origins better-auth computed
+ * at startup, so an issuer that is not already in the database is rejected
+ * before its provider row can be written ("Untrusted OIDC discovery URL"),
+ * and a new provider can never be saved. The caller has already passed the
+ * `sso:update` permission check, the same trust the origin gets once the row
+ * is saved.
  */
-export const pendingSsoOrigins = new Set<string>();
-
-export async function withPendingSsoOrigins<T>(
+// ponytail: concurrent server-side auth calls see these origins for the
+// duration of the save; scope per request if that ever matters.
+export async function withTrustedSsoOrigins<T>(
+  ctx: { trustedOrigins: string[] },
   urls: (string | null | undefined)[],
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -23,13 +24,13 @@ export async function withPendingSsoOrigins<T>(
     } catch {
       continue;
     }
-    if (pendingSsoOrigins.has(origin)) continue;
-    pendingSsoOrigins.add(origin);
+    if (ctx.trustedOrigins.includes(origin) || added.includes(origin)) continue;
     added.push(origin);
   }
+  ctx.trustedOrigins.push(...added);
   try {
     return await fn();
   } finally {
-    for (const origin of added) pendingSsoOrigins.delete(origin);
+    ctx.trustedOrigins = ctx.trustedOrigins.filter((o) => !added.includes(o));
   }
 }
