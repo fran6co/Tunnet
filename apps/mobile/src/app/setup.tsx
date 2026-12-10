@@ -29,10 +29,9 @@ export default function SetupScreen() {
   }, [membership]);
 
   const ready =
-    !membership &&
-    (mode === "managed"
+    mode === "managed"
       ? controlUrl.trim() !== "" && token.trim() !== ""
-      : inviteCode.trim() !== "");
+      : inviteCode.trim() !== "";
 
   async function connect() {
     setBusy(true);
@@ -86,13 +85,7 @@ export default function SetupScreen() {
             />
           </View>
 
-          <ErrorNote
-            message={
-              membership && !connected
-                ? `This device is already connected to ${membership.networkName}. Leave it in Settings before connecting to another network.`
-                : error
-            }
-          />
+          <ErrorNote message={error} />
 
           <Card className="gap-4">
             {mode === "managed" ? (
