@@ -99,6 +99,35 @@ private enum TunnelControl {
     // A just-saved manager cannot start until it is loaded again.
     try await manager.loadFromPreferences()
     try manager.connection.startVPNTunnel()
+    try await settled(manager.connection)
+  }
+
+  /// Waits until the tunnel is up, or throws the provider's reason for stopping.
+  private static func settled(_ connection: NEVPNConnection) async throws {
+    let began = Date()
+    var leftDisconnected = false
+    while Date().timeIntervalSince(began) < 30 {
+      let status = connection.status
+      if status == .connected {
+        return
+      }
+      if status == .connecting || status == .reasserting {
+        leftDisconnected = true
+      }
+      // Right after `startVPNTunnel` the status can still read disconnected.
+      let stopped = status == .disconnected || status == .invalid
+      if stopped && (leftDisconnected || Date().timeIntervalSince(began) > 3) {
+        var reason = "The tunnel stopped while starting"
+        do {
+          try await connection.fetchLastDisconnectError()
+        } catch {
+          reason = error.localizedDescription
+        }
+        throw Exception(name: "ERR_TUNNET_START_FAILED", description: reason)
+      }
+      try await Task.sleep(nanoseconds: 200_000_000)
+    }
+    throw Exception(name: "ERR_TUNNET_START_FAILED", description: "The tunnel did not finish starting")
   }
 
   static func stop() async throws {
