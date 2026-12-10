@@ -16,15 +16,15 @@ use tunnet_common::DnsConfig;
 use tunnet_common::local_api::LocalEvent;
 use tunnet_core::CoreNode;
 use tunnet_core::local_api::{DataPlaneControl, DataPlaneStatusSnapshot};
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 use uuid::Uuid;
 
 use super::routes::RouteActor;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 use super::routes::{ApplyDesiredRoutes, ClearRoutes, GetKernelRoutes};
 use crate::metrics::AgentMetrics;
 use crate::system_dns::DnsController;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 use crate::system_routes::desired_from_membership;
 
 /// Immutable generation published by `DataPlaneActor`.
@@ -61,9 +61,9 @@ pub struct DataPlaneActorConfig {
     pub dns_cfg: DnsConfig,
     pub dns: Option<Arc<DnsController>>,
     pub is_direct: bool,
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(host_tun))]
     pub network_id: Uuid,
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(host_tun))]
     pub underlay_hosts: Vec<Ipv4Addr>,
     #[cfg(feature = "ssh")]
     pub ssh_intercept: crate::ssh::SshIntercept,
@@ -73,7 +73,7 @@ pub struct DataPlaneActorConfig {
 pub enum DataPlaneError {
     #[error("TUN build failed: {0}")]
     Tun(String),
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(host_tun))]
     #[error("route reconcile failed: {0}")]
     Routes(String),
     #[error("PeerDNS failed: {0}")]
@@ -115,7 +115,7 @@ pub struct DataPlaneActor {
     metrics: AgentMetrics,
     peer_dns_active: Arc<AtomicBool>,
     events: tokio::sync::broadcast::Sender<LocalEvent>,
-    #[cfg_attr(target_os = "android", allow(dead_code))]
+    #[cfg_attr(host_tun, allow(dead_code))]
     route_actor: ActorRef<RouteActor>,
     published: PublishedPlane,
     status: DataPlaneStatusSnapshot,
@@ -176,11 +176,11 @@ impl Actor for DataPlaneActor {
 
 impl DataPlaneActor {
     async fn direct_conflicts(&self) -> Vec<tunnet_core::direct::NetworkConflict> {
-        #[cfg(target_os = "android")]
+        #[cfg(host_tun)]
         {
             crate::conflict::check_direct_conflicts_with_routes(&self.node, &self.metrics, &[], &[])
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(host_tun))]
         {
             let (kernel, owned) = self
                 .route_actor
@@ -199,7 +199,7 @@ impl DataPlaneActor {
         }
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(host_tun))]
     fn desired_routes(&self) -> crate::system_routes::DesiredRoutes {
         let mut desired = if self.cfg.is_direct {
             let peer_ips: Vec<Ipv4Addr> = self.node.routes.peers().iter().map(|p| p.ip).collect();
@@ -233,7 +233,7 @@ impl DataPlaneActor {
         desired
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(host_tun))]
     async fn reconcile_routes(&self) -> Result<(), DataPlaneError> {
         tokio::time::timeout(
             std::time::Duration::from_secs(15),
@@ -262,7 +262,9 @@ impl DataPlaneActor {
         self.in_tun_dns = None;
         // Close tunnel connections so old ingress readers exit.
         self.node.tunnel_pool.close_all().await;
-        #[cfg(not(target_os = "android"))]
+        #[cfg(host_tun)]
+        crate::platform::tun::release();
+        #[cfg(not(host_tun))]
         {
             let _ = tokio::time::timeout(
                 std::time::Duration::from_secs(5),
@@ -330,7 +332,7 @@ impl DataPlaneActor {
             )
             .map_err(|e| DataPlaneError::Tun(format!("{e:#}")))?,
         );
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(host_tun))]
         {
             self.tun_if_index = tun.if_index().ok();
         }
@@ -373,7 +375,7 @@ impl DataPlaneActor {
         // Reconcile routes via RouteActor (one-way ask, bounded timeout).
         // Direct uses exact /32 peer routes; Managed uses subnet snapshots.
         // Android captures those destinations on VpnService.Builder instead.
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(host_tun))]
         self.reconcile_routes().await?;
         crate::forward::ensure_exit_nat(self.node.routes.is_exit_node());
 
@@ -438,7 +440,7 @@ impl DataPlaneActor {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(host_tun))]
 fn route_snapshot(
     node: &CoreNode,
     is_direct: bool,
@@ -560,11 +562,11 @@ impl Message<ReconcileDirectState> for DataPlaneActor {
             )));
         }
         if self.up {
-            #[cfg(not(target_os = "android"))]
+            #[cfg(not(host_tun))]
             {
                 self.reconcile_routes().await
             }
-            #[cfg(target_os = "android")]
+            #[cfg(host_tun)]
             {
                 Ok(())
             }
@@ -679,9 +681,9 @@ mod tests {
                 dns_cfg: tunnet_common::DnsConfig::default(),
                 dns: None,
                 is_direct: true,
-                #[cfg(not(target_os = "android"))]
+                #[cfg(not(host_tun))]
                 network_id: Uuid::nil(),
-                #[cfg(not(target_os = "android"))]
+                #[cfg(not(host_tun))]
                 underlay_hosts: vec![],
                 #[cfg(feature = "ssh")]
                 ssh_intercept: crate::ssh::SshIntercept::new(),
@@ -831,9 +833,9 @@ mod tests {
                 dns_cfg: tunnet_common::DnsConfig::default(),
                 dns: None,
                 is_direct: true,
-                #[cfg(not(target_os = "android"))]
+                #[cfg(not(host_tun))]
                 network_id: Uuid::nil(),
-                #[cfg(not(target_os = "android"))]
+                #[cfg(not(host_tun))]
                 underlay_hosts: vec![],
                 #[cfg(feature = "ssh")]
                 ssh_intercept: crate::ssh::SshIntercept::new(),

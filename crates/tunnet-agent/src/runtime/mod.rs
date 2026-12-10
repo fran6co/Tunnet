@@ -102,7 +102,7 @@ impl AgentRuntime {
             && let Err(err) = handle.activate_persisted().await
         {
             tracing::error!(kind = ?err.kind, "persisted state could not be activated");
-            #[cfg(not(target_os = "android"))]
+            #[cfg(not(host_tun))]
             return Err(anyhow::Error::from(err));
         }
 
