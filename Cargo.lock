@@ -8823,7 +8823,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-audit"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8843,8 +8843,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-client"
-version = "0.10.0"
-source = "git+https://github.com/tunnetio/core?tag=v0.10.0#0412b978bc1968717ff89b6f0d419f53de38b0c5"
+version = "0.10.102"
+source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
 dependencies = [
  "anyhow",
  "bytes",
@@ -8861,8 +8861,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-common"
-version = "0.10.0"
-source = "git+https://github.com/tunnetio/core?tag=v0.10.0#0412b978bc1968717ff89b6f0d419f53de38b0c5"
+version = "0.10.102"
+source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
 dependencies = [
  "anyhow",
  "atomic-write-file",
@@ -8882,7 +8882,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-control"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -8934,8 +8934,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-core"
-version = "0.10.0"
-source = "git+https://github.com/tunnetio/core?tag=v0.10.0#0412b978bc1968717ff89b6f0d419f53de38b0c5"
+version = "0.10.102"
+source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -9014,7 +9014,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-edge"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "anyhow",
  "argon2",
@@ -9053,7 +9053,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-kube-node"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "anyhow",
  "axum",
@@ -9075,7 +9075,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-license"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -9093,7 +9093,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-operator"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "anyhow",
  "axum",
@@ -9127,8 +9127,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-posture"
-version = "0.10.0"
-source = "git+https://github.com/tunnetio/core?tag=v0.10.0#0412b978bc1968717ff89b6f0d419f53de38b0c5"
+version = "0.10.102"
+source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9159,7 +9159,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-relay"
-version = "0.9.1"
+version = "0.9.102"
 dependencies = [
  "anyhow",
  "clap",
@@ -9178,8 +9178,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-service"
-version = "0.10.0"
-source = "git+https://github.com/tunnetio/core?tag=v0.10.0#0412b978bc1968717ff89b6f0d419f53de38b0c5"
+version = "0.10.102"
+source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
 dependencies = [
  "anyhow",
  "libc",

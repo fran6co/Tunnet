@@ -200,7 +200,7 @@ async fn main() -> anyhow::Result<()> {
             kind,
             agent_version: env!("CARGO_PKG_VERSION"),
             advertise_datagram_alpn: false,
-            connectivity: tunnet_core::direct::ConnectivityOptions::managed_default(),
+            discovery: tunnet_core::direct::DiscoveryOptions::managed_default(),
             ..Default::default()
         },
     )
