@@ -218,6 +218,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      id-token: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
@@ -225,15 +226,47 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.tag }}
 
-      # Not published: the dashboard has its deployment's URLs compiled in.
       - name: Build
+        env:
+          # Compiled into the dashboard. Secrets only to keep them out of the public logs.
+          DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
+          CONTROL_PLANE_URL: ${{ secrets.CONTROL_PLANE_URL }}
         run: |
-          for app in control management dashboard; do
-            docker build -f "deploy/Dockerfile.$app" -t "tunnet:$app-$VERSION" .
-          done
+          : "${DASHBOARD_URL:?set the DASHBOARD_URL secret}"
+          : "${CONTROL_PLANE_URL:?set the CONTROL_PLANE_URL secret}"
+          docker build -f deploy/Dockerfile.control -t "tunnet:control-$VERSION" .
+          docker build -f deploy/Dockerfile.management -t "tunnet:management-$VERSION" .
+          docker build -f deploy/Dockerfile.dashboard -t "tunnet:dashboard-$VERSION" \
+            --build-arg MANAGEMENT_URL= \
+            --build-arg DASHBOARD_URL="$DASHBOARD_URL" \
+            --build-arg CONTROL_PLANE_URL="$CONTROL_PLANE_URL" .
 
       - name: Start the stack
         run: scripts/smoke-images.sh tunnet "$VERSION"
+
+      # The role trusts version tags only, so a workflow_dispatch run cannot push.
+      - uses: aws-actions/configure-aws-credentials@v6
+        if: github.event_name == 'push'
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-2
+          mask-aws-account-id: true
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: github.event_name == 'push'
+        id: ecr
+        with:
+          mask-password: true
+
+      - name: Push
+        if: github.event_name == 'push'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for app in control management dashboard; do
+            docker tag "tunnet:$app-$VERSION" "$REGISTRY/tunnet:$app-$VERSION"
+            docker push "$REGISTRY/tunnet:$app-$VERSION"
+          done
 
   github-release:
     name: GitHub Release
