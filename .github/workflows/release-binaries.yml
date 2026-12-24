@@ -212,9 +212,52 @@ jobs:
             tunnet-server-${{ needs.validate.outputs.version }}-${{ matrix.target }}.*
           if-no-files-found: error
 
+  images:
+    name: Server images
+    needs: [validate]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/tunnet
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Build
+        env:
+          # Compiled into the dashboard.
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          CONTROL_PLANE_URL: ${{ vars.CONTROL_PLANE_URL }}
+        run: |
+          : "${DASHBOARD_URL:?set the DASHBOARD_URL repository variable}"
+          : "${CONTROL_PLANE_URL:?set the CONTROL_PLANE_URL repository variable}"
+          docker build -f deploy/Dockerfile.control -t "$IMAGE:control-$VERSION" .
+          docker build -f deploy/Dockerfile.management -t "$IMAGE:management-$VERSION" .
+          docker build -f deploy/Dockerfile.dashboard -t "$IMAGE:dashboard-$VERSION" \
+            --build-arg MANAGEMENT_URL= \
+            --build-arg DASHBOARD_URL="$DASHBOARD_URL" \
+            --build-arg CONTROL_PLANE_URL="$CONTROL_PLANE_URL" .
+
+      - name: Start the stack
+        run: scripts/smoke-images.sh "$IMAGE" "$VERSION"
+
+      - name: Push
+        if: needs.validate.outputs.dry-run != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in control management dashboard; do
+            docker push "$IMAGE:$app-$VERSION"
+          done
+
   github-release:
     name: GitHub Release
-    needs: [validate, build-binaries, attest]
+    needs: [validate, build-binaries, images, attest]
     if: needs.validate.outputs.dry-run != 'true'
     runs-on: [ubuntu-latest]
     steps:
