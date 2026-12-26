@@ -300,7 +300,7 @@ fn load_or_create_secret(path: &PathBuf) -> anyhow::Result<SecretKey> {
         return Ok(SecretKey::from_bytes(&arr));
     }
     let secret = SecretKey::generate();
-    tunnet_common::persistence::atomic_write_private(path, secret.to_bytes())?;
+    tunnet_common::persistence::atomic_write(path, secret.to_bytes())?;
     Ok(secret)
 }
 

@@ -33,7 +33,7 @@ fn load_or_generate_file(path: &str) -> anyhow::Result<SigningKey> {
         return Ok(SigningKey::from_bytes(&arr));
     }
     let sk = SigningKey::generate(&mut rand::rng());
-    tunnet_common::persistence::atomic_write_private(p, sk.to_bytes())?;
+    tunnet_common::persistence::atomic_write(p, sk.to_bytes())?;
     tracing::warn!(
         path,
         "TUNNET_POLICY_KEY not set; generated local policy key file (not suitable for multi-replica prod)"

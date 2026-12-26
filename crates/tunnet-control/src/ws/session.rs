@@ -437,6 +437,7 @@ pub async fn run_ws(
                                 session_id,
                                 status,
                                 duration_ms,
+                                reason: _,
                             } => {
                                 let status = if status.is_empty() {
                                     "ended".to_string()

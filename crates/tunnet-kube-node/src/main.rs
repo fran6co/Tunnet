@@ -468,7 +468,7 @@ fn spawn_unified_acceptor(node: Arc<CoreNode>, handler: StreamHandler) -> iroh::
         }
     }
 
-    let stream = StreamProtocolHandler::new(handler);
+    let stream = StreamProtocolHandler::new(handler, node.transport_auth());
     let send = SendOfferHandler {
         send: node.send.clone(),
     };

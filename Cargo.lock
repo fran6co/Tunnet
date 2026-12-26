@@ -2999,6 +2999,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
@@ -8823,7 +8824,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-audit"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8843,14 +8844,15 @@ dependencies = [
 
 [[package]]
 name = "tunnet-client"
-version = "0.10.102"
-source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
+version = "0.11.100"
+source = "git+https://github.com/fran6co/core?tag=v0.11.100#6f63a54572055c3778d80058f9750f9c81be95b1"
 dependencies = [
  "anyhow",
  "bytes",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",
@@ -8861,8 +8863,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-common"
-version = "0.10.102"
-source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
+version = "0.11.100"
+source = "git+https://github.com/fran6co/core?tag=v0.11.100#6f63a54572055c3778d80058f9750f9c81be95b1"
 dependencies = [
  "anyhow",
  "atomic-write-file",
@@ -8878,11 +8880,13 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
+ "windows",
+ "winreg 0.56.0",
 ]
 
 [[package]]
 name = "tunnet-control"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -8934,8 +8938,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-core"
-version = "0.10.102"
-source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
+version = "0.11.100"
+source = "git+https://github.com/fran6co/core?tag=v0.11.100#6f63a54572055c3778d80058f9750f9c81be95b1"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -8972,6 +8976,7 @@ dependencies = [
  "prefix-trie 0.10.1",
  "rand 0.10.3",
  "reqwest",
+ "rustix",
  "rustls",
  "rustls-pemfile",
  "security-framework",
@@ -9014,7 +9019,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-edge"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "anyhow",
  "argon2",
@@ -9053,7 +9058,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-kube-node"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "anyhow",
  "axum",
@@ -9075,7 +9080,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-license"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -9093,7 +9098,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-operator"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "anyhow",
  "axum",
@@ -9127,8 +9132,8 @@ dependencies = [
 
 [[package]]
 name = "tunnet-posture"
-version = "0.10.102"
-source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
+version = "0.11.100"
+source = "git+https://github.com/fran6co/core?tag=v0.11.100#6f63a54572055c3778d80058f9750f9c81be95b1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9159,7 +9164,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-relay"
-version = "0.9.102"
+version = "0.9.103"
 dependencies = [
  "anyhow",
  "clap",
@@ -9178,11 +9183,13 @@ dependencies = [
 
 [[package]]
 name = "tunnet-service"
-version = "0.10.102"
-source = "git+https://github.com/fran6co/core?tag=v0.10.102#dfeb3457102bebe5364bafac30c842d8405b5025"
+version = "0.11.100"
+source = "git+https://github.com/fran6co/core?tag=v0.11.100#6f63a54572055c3778d80058f9750f9c81be95b1"
 dependencies = [
  "anyhow",
  "libc",
+ "tokio",
+ "tunnet-client",
  "tunnet-common",
  "windows-service",
  "windows-sys 0.61.2",
