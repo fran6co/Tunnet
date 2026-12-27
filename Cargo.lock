@@ -8824,7 +8824,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-audit"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8886,7 +8886,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-control"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -9019,7 +9019,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-edge"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "anyhow",
  "argon2",
@@ -9058,7 +9058,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-kube-node"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "anyhow",
  "axum",
@@ -9080,7 +9080,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-license"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -9098,7 +9098,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-operator"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "anyhow",
  "axum",
@@ -9164,7 +9164,7 @@ dependencies = [
 
 [[package]]
 name = "tunnet-relay"
-version = "0.9.103"
+version = "0.9.104"
 dependencies = [
  "anyhow",
  "clap",

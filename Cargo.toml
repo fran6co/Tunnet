@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.9.103"
+version = "0.9.104"
 edition = "2024"
 rust-version = "1.97"
 license = "MPL-2.0"
@@ -115,8 +115,8 @@ tunnet-service = { git = "https://github.com/fran6co/core", tag = "v0.11.100" }
 tunnet-posture = { git = "https://github.com/fran6co/core", tag = "v0.11.100" }
 
 # Local
-tunnet-audit = { version = "0.9.103", path = "crates/tunnet-audit" }
-tunnet-license = { version = "0.9.103", path = "crates/tunnet-license" }
+tunnet-audit = { version = "0.9.104", path = "crates/tunnet-audit" }
+tunnet-license = { version = "0.9.104", path = "crates/tunnet-license" }
 yaml_serde = "0.10.7"
 
 # Kubernetes operator
