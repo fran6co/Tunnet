@@ -41,11 +41,7 @@ import {
 } from "../../lib/tag-ownership";
 import { getAuth, requireAuth, requirePermission } from "./middleware/authz";
 import { badRequest, forbidden, notFound } from "./middleware/session";
-import {
-  getTagActor,
-  isOrgAdminRole,
-  requireTagAccess,
-} from "./middleware/tag-auth";
+import { getTagActor, requireTagAccess } from "./middleware/tag-auth";
 
 async function getNetworkInOrg(networkId: string, organizationId: string) {
   return db.query.networks.findFirst({
@@ -236,8 +232,12 @@ export const devicesRoutes = new Elysia()
       .use(requireTagAccess("assign"))
       .patch(
         "/organizations/:orgId/devices/:endpointId/tags",
-        async ({ authContext, params, body }) => {
-          const actor = getTagActor({ authContext, apiKeyAuth: null });
+        async ({ authContext, params, body, request }) => {
+          const actor = await getTagActor({
+            authContext,
+            apiKeyAuth: null,
+            headers: request.headers,
+          });
           const parsed = patchDeviceTagsBody.parse(body);
           const device = await db.query.devices.findFirst({
             where: and(
@@ -289,8 +289,12 @@ export const devicesRoutes = new Elysia()
       )
       .put(
         "/organizations/:orgId/devices/:endpointId/tags",
-        async ({ authContext, params, body }) => {
-          const actor = getTagActor({ authContext, apiKeyAuth: null });
+        async ({ authContext, params, body, request }) => {
+          const actor = await getTagActor({
+            authContext,
+            apiKeyAuth: null,
+            headers: request.headers,
+          });
           const parsed = putDeviceTagsBody.parse(body);
           const device = await db.query.devices.findFirst({
             where: and(
@@ -340,8 +344,12 @@ export const devicesRoutes = new Elysia()
       )
       .post(
         "/organizations/:orgId/devices/tags/bulk",
-        async ({ authContext, body }) => {
-          const actor = getTagActor({ authContext, apiKeyAuth: null });
+        async ({ authContext, body, request }) => {
+          const actor = await getTagActor({
+            authContext,
+            apiKeyAuth: null,
+            headers: request.headers,
+          });
           const parsed = bulkAssignDeviceTagsBody.parse(body);
           const touched = [...parsed.add, ...parsed.remove];
           const missing = await ensureTagDefinitionsExist(
@@ -549,9 +557,14 @@ export const devicesRoutes = new Elysia()
       )
       .post(
         "/organizations/:orgId/networks/:networkId/devices/:endpointId/approve",
-        async ({ authContext, params, body }) => {
+        async ({ authContext, params, body, request }) => {
           const auth = getAuth({ authContext });
           const parsed = approveDeviceBody.parse(body ?? {});
+          const actor = await getTagActor({
+            authContext,
+            apiKeyAuth: null,
+            headers: request.headers,
+          });
           const network = await getNetworkInOrg(
             params.networkId,
             auth.organizationId,
@@ -596,12 +609,7 @@ export const devicesRoutes = new Elysia()
               const ownership = await assertCanAssignTags(
                 auth.organizationId,
                 approvedTags,
-                {
-                  userId: auth.user.id,
-                  email: auth.user.email,
-                  isOrgAdmin: isOrgAdminRole(auth.memberRole),
-                  endpointId: null,
-                },
+                actor,
                 tx,
               );
               if (!ownership.ok) return "forbidden" as const;
