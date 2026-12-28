@@ -97,7 +97,7 @@ async function listDevicesOnNetwork(networkId: string) {
   );
 }
 
-export const devicesRoutes = new Elysia()
+const deviceReadRoutes = new Elysia()
   .use(requireAuth)
   .get(
     "/organizations/:orgId/networks/:networkId/devices",
@@ -226,16 +226,19 @@ export const devicesRoutes = new Elysia()
       if (!device) return notFound("Device not found");
       return { tags: await listDeviceTags(params.endpointId) };
     },
-  )
+  );
+
+const deviceTagRoutes = new Elysia()
+  // Not behind requireAuth, which turns API keys away: requireTagAccess takes both.
   .group("", (app) =>
     app
       .use(requireTagAccess("assign"))
       .patch(
         "/organizations/:orgId/devices/:endpointId/tags",
-        async ({ authContext, params, body, request }) => {
+        async ({ authContext, apiKeyAuth, params, body, request }) => {
           const actor = await getTagActor({
             authContext,
-            apiKeyAuth: null,
+            apiKeyAuth,
             headers: request.headers,
           });
           const parsed = patchDeviceTagsBody.parse(body);
@@ -289,10 +292,10 @@ export const devicesRoutes = new Elysia()
       )
       .put(
         "/organizations/:orgId/devices/:endpointId/tags",
-        async ({ authContext, params, body, request }) => {
+        async ({ authContext, apiKeyAuth, params, body, request }) => {
           const actor = await getTagActor({
             authContext,
-            apiKeyAuth: null,
+            apiKeyAuth,
             headers: request.headers,
           });
           const parsed = putDeviceTagsBody.parse(body);
@@ -344,10 +347,10 @@ export const devicesRoutes = new Elysia()
       )
       .post(
         "/organizations/:orgId/devices/tags/bulk",
-        async ({ authContext, body, request }) => {
+        async ({ authContext, apiKeyAuth, body, request }) => {
           const actor = await getTagActor({
             authContext,
-            apiKeyAuth: null,
+            apiKeyAuth,
             headers: request.headers,
           });
           const parsed = bulkAssignDeviceTagsBody.parse(body);
@@ -406,7 +409,10 @@ export const devicesRoutes = new Elysia()
           return { devices: updated };
         },
       ),
-  )
+  );
+
+const deviceWriteRoutes = new Elysia()
+  .use(requireAuth)
   .group("", (app) =>
     app
       .use(requirePermission({ device: ["update", "approve"] }))
@@ -807,3 +813,8 @@ export const devicesRoutes = new Elysia()
         },
       ),
   );
+
+export const devicesRoutes = new Elysia()
+  .use(deviceReadRoutes)
+  .use(deviceTagRoutes)
+  .use(deviceWriteRoutes);
